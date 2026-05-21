@@ -37,6 +37,7 @@ export const useStore = create(
       adminId: null,
       rules: [],
       funds: [],
+      fundTransactions: [],
       balls: [],
       matches: [],
       isAdmin: false,
@@ -102,6 +103,7 @@ export const useStore = create(
         safe(() => subscribeToCollection('admins', (data) => { set({ admins: data }); }));
         safe(() => subscribeToCollection('rules', (data) => { set({ rules: data }); }));
         safe(() => subscribeToCollection('funds', (data) => { set({ funds: data }); }));
+        safe(() => subscribeToCollection('fundTransactions', (data) => { set({ fundTransactions: data }); }));
         safe(() => subscribeToCollection('balls', (data) => { set({ balls: data }); }));
         safe(() => subscribeToCollection('matches', (data) => { set({ matches: data }); }));
 
@@ -115,6 +117,13 @@ export const useStore = create(
         set((state) => ({ funds: [newFund, ...state.funds] }));
         saveItemToDB('funds', newFund);
       },
+
+      addFundTransaction: (transaction) => {
+        const transactionDate = transaction.date ? new Date(transaction.date).toISOString() : new Date().toISOString();
+        const newTransaction = { ...transaction, id: crypto.randomUUID(), date: transactionDate };
+        set((state) => ({ fundTransactions: [newTransaction, ...state.fundTransactions] }));
+        saveItemToDB('fundTransactions', newTransaction);
+      },
       
       updateFund: (id, updatedData) => {
         set((state) => ({
@@ -124,14 +133,31 @@ export const useStore = create(
         if (updatedFund) saveItemToDB('funds', updatedFund);
       },
 
+      updateFundTransaction: (id, updatedData) => {
+        set((state) => ({
+          fundTransactions: state.fundTransactions.map(f => f.id === id ? { ...f, ...updatedData } : f)
+        }));
+        const updatedTransaction = get().fundTransactions.find(f => f.id === id);
+        if (updatedTransaction) saveItemToDB('fundTransactions', updatedTransaction);
+      },
+
       removeFund: (id) => {
         set((state) => ({ funds: state.funds.filter((f) => f.id !== id) }));
         deleteItemFromDB('funds', id);
       },
+
+      removeFundTransaction: (id) => {
+        set((state) => ({ fundTransactions: state.fundTransactions.filter((f) => f.id !== id) }));
+        deleteItemFromDB('fundTransactions', id);
+      },
       
       // Ball Actions
       addBallRecord: (record) => {
-        const newRecord = { ...record, id: crypto.randomUUID(), date: new Date().toISOString() };
+        const newRecord = {
+          ...record,
+          id: crypto.randomUUID(),
+          date: record.date ? new Date(record.date).toISOString() : new Date().toISOString(),
+        };
         set((state) => ({ balls: [newRecord, ...state.balls] }));
         saveItemToDB('balls', newRecord);
       },
@@ -287,6 +313,7 @@ export const useStore = create(
       partialize: (state) => ({
         players: state.players,
         funds: state.funds,
+        fundTransactions: state.fundTransactions,
         balls: state.balls,
         matches: state.matches,
         theme: state.theme,

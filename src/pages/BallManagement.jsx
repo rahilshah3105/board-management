@@ -1,12 +1,15 @@
 import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
-import { Plus, Trash2, ArrowUpDown, Search, Edit2, RotateCcw } from 'lucide-react';
+import { Plus, Trash2, ArrowUpDown, Edit2, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import CustomSelect from '../components/CustomSelect';
+import DatePicker from '../components/DatePicker';
 import Modal from '../components/Modal';
+import SearchInput from '../components/SearchInput';
+import { parseImportedFile, validateImportedRecords } from '../utils/importRecords';
 
 const BallManagement = () => {
-  const { balls, addBallRecord, updateBallRecord, removeBallRecord, players, isAdmin } = useStore();
+  const { balls, addBallRecord, updateBallRecord, removeBallRecord, players, isAdmin, addPlayer } = useStore();
   
   // Modals state
   const [showAddForm, setShowAddForm] = useState(false);
@@ -18,7 +21,8 @@ const BallManagement = () => {
     type: 'LOST',
     playerId: '',
     reason: 'Lost on road',
-    description: ''
+    description: '',
+    date: ''
   });
 
   // Filter and Sort State
@@ -26,9 +30,15 @@ const BallManagement = () => {
   const [filterType, setFilterType] = useState('ALL');
   const [filterRecovery, setFilterRecovery] = useState('ALL');
   const [sortConfig, setSortConfig] = useState({ key: 'date', direction: 'desc' });
+  const [importStatus, setImportStatus] = useState('');
+  const [showImportMenu, setShowImportMenu] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteJsonText, setPasteJsonText] = useState('');
+  const [dropActive, setDropActive] = useState(false);
 
   const reasons = [
     { label: 'Lost on road', value: 'Lost on road' },
+    { label: 'Lost at House', value: 'Lost at House' },
     { label: 'Lost on Metro', value: 'Lost on Metro' },
     { label: 'Taken by someone', value: 'Taken by someone' },
     { label: 'Torn / Damaged', value: 'Torn / Damaged' },
@@ -36,17 +46,141 @@ const BallManagement = () => {
     { label: 'Other', value: 'Other' }
   ];
 
+  const handleSelectFromLocal = () => {
+    setShowImportMenu(false);
+    document.getElementById('import-file-input-balls')?.click();
+  };
+
+  const handleOpenPasteModal = () => {
+    setShowImportMenu(false);
+    setPasteJsonText('');
+    setShowPasteModal(true);
+  };
+
+  const normalizeBallRecord = (record) => {
+    const type = String(record.type || record.transactionType || record.kind || 'ADDED').trim().toUpperCase();
+    const rawQty = String(record.quantity ?? record.qty ?? record.amount ?? '').replace(/[^0-9.-]/g, '');
+    const qty = Number(rawQty);
+    const dateValue = record.date || record.transactionDate || record.createdOn;
+    const parsedDate = new Date(dateValue);
+
+    return {
+      type: type === 'LOST' ? 'LOST' : 'ADDED',
+      quantity: Number.isNaN(qty) ? null : qty,
+      player: String(record.player || record.playerName || record.name || '').trim(),
+      reason: String(record.reason || record.reasons || record.note || '').trim(),
+      description: String(record.description || record.details || '').trim(),
+      date: Number.isNaN(parsedDate.getTime()) ? null : parsedDate.toISOString(),
+    };
+  };
+
+  const validateBallRecords = (records) => {
+    if (!Array.isArray(records) || records.length === 0) {
+      return { valid: false, message: 'Error: Invalid file structure. Please include at least one record with Date and Quantity columns.' };
+    }
+
+    const normalized = records.map(normalizeBallRecord);
+    const invalidIndex = normalized.findIndex((r) => {
+      if (!r.quantity || !r.date) return true;
+      if (r.type === 'LOST' && !r.player) return true;
+      return false;
+    });
+
+    if (invalidIndex !== -1) {
+      return { valid: false, message: `Error: Invalid file structure in row ${invalidIndex + 2}. Expected Date and Quantity values.` };
+    }
+
+    return { valid: true, records: normalized };
+  };
+
+  const importBallRecords = async (records) => {
+    const validation = validateBallRecords(records);
+    if (!validation.valid) {
+      setImportStatus(validation.message);
+      setTimeout(() => setImportStatus(''), 3000);
+      return;
+    }
+
+    let importedCount = 0;
+    for (const record of validation.records) {
+      let playerId = '';
+      if (record.player) {
+        playerId = players.find((p) => p.name.toLowerCase() === record.player.toLowerCase())?.id;
+        if (!playerId) playerId = addPlayer({ name: record.player });
+      }
+
+      addBallRecord({
+        type: record.type,
+        quantity: Number(record.quantity),
+        playerId: playerId || '',
+        reason: record.reason || '',
+        description: record.description || '',
+        date: record.date
+      });
+      importedCount++;
+    }
+
+    setImportStatus(`Successfully imported ${importedCount} record(s)!`);
+    setTimeout(() => setImportStatus(''), 3000);
+  };
+
+  const handleImportRecords = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedExtensions = ['.json', '.txt', '.xlsx', '.xls', '.docx'];
+    const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+
+    if (!allowedExtensions.includes(fileExtension)) {
+      setImportStatus('Only .json, .txt, .xlsx, .xls, and .docx files are allowed');
+      setTimeout(() => setImportStatus(''), 3000);
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.docx')) {
+        setImportStatus('Error: Excel and Word files require conversion. Please export as CSV or JSON first.');
+        setTimeout(() => setImportStatus(''), 3000);
+        e.target.value = '';
+        return;
+      }
+
+      const records = await parseImportedFile(file);
+      await importBallRecords(records);
+    } catch (error) {
+      setImportStatus(`Error importing file: ${error.message}`);
+      setTimeout(() => setImportStatus(''), 3000);
+    }
+
+    e.target.value = '';
+  };
+
+  const handleSubmitPasteJson = async () => {
+    try {
+      const parsed = JSON.parse(pasteJsonText);
+      const records = Array.isArray(parsed) ? parsed : [parsed];
+      await importBallRecords(records);
+    } catch (err) {
+      setImportStatus(`Error: ${err.message}`);
+      setTimeout(() => setImportStatus(''), 3000);
+    }
+
+    setShowPasteModal(false);
+  };
+
   const handleAddSubmit = (e) => {
     e.preventDefault();
-    if (!formData.quantity) return;
+    if (!formData.quantity || !formData.date) return;
     if (formData.type === 'LOST' && !formData.playerId) return;
     
     addBallRecord({
       ...formData,
-      quantity: Number(formData.quantity)
+      quantity: Number(formData.quantity),
+      date: new Date(formData.date).toISOString()
     });
     
-    setFormData({ quantity: '', type: 'LOST', playerId: '', reason: 'Lost on road', description: '' });
+    setFormData({ quantity: '', type: 'LOST', playerId: '', reason: 'Lost on road', description: '', date: '' });
     setShowAddForm(false);
   };
 
@@ -60,6 +194,7 @@ const BallManagement = () => {
     updateBallRecord(editingBall.id, {
       ...editingBall,
       quantity: Number(editingBall.quantity),
+      date: editingBall.date ? new Date(editingBall.date).toISOString() : new Date().toISOString(),
       recovered: isRecovered,
       recoveredAt: isRecovered ? (editingBall.recoveredAt || new Date().toISOString()) : null
     });
@@ -139,11 +274,73 @@ const BallManagement = () => {
       <div className="flex justify-between items-center mb-6" style={{ flexWrap: 'wrap', gap: '1rem' }}>
         <h1>Ball Inventory</h1>
         {isAdmin && (
-          <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
-            <Plus size={18} /> Add Record
-          </button>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
+              <Plus size={18} /> Add Record
+            </button>
+            <div style={{ position: 'relative' }}>
+              <button
+                className="btn btn-primary"
+                onClick={() => setShowImportMenu(!showImportMenu)}
+                style={{ background: 'var(--secondary-color)', border: 'none' }}
+              >
+                📥 Import Records
+              </button>
+              {showImportMenu && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    marginTop: '0.5rem',
+                    background: 'var(--panel-bg)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '8px',
+                    padding: '0.5rem',
+                    zIndex: 9999,
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                    minWidth: '200px',
+                    color: 'var(--text-color)'
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    <button className="btn" onClick={handleSelectFromLocal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>
+                      Select from Local
+                    </button>
+                    <button className="btn" onClick={handleOpenPasteModal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>
+                      Adding here (Paste JSON)
+                    </button>
+                  </div>
+                </div>
+              )}
+              <input
+                id="import-file-input-balls"
+                type="file"
+                accept=".json,.txt,.xlsx,.xls,.docx"
+                onChange={handleImportRecords}
+                style={{ display: 'none' }}
+              />
+            </div>
+          </div>
         )}
       </div>
+
+      {importStatus && (
+        <div
+          style={{
+            padding: '1rem',
+            background: importStatus.includes('Error') ? 'var(--danger-bg)' : 'var(--success-bg)',
+            border: importStatus.includes('Error') ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(16, 185, 129, 0.2)',
+            borderRadius: 'var(--radius-md)',
+            color: importStatus.includes('Error') ? 'var(--danger-color)' : 'var(--success-color)',
+            marginBottom: '1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}
+        >
+          <span>{importStatus}</span>
+        </div>
+      )}
 
       {isAdmin && showAddForm && (
         <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out', position: 'relative', zIndex: 20 }}>
@@ -208,6 +405,14 @@ const BallManagement = () => {
               />
             </div>
 
+            <div className="form-group" style={{ flex: '1', minWidth: '160px', marginBottom: 0 }}>
+              <label>Date</label>
+              <DatePicker
+                value={formData.date}
+                onChange={(iso) => setFormData({ ...formData, date: iso })}
+              />
+            </div>
+
             <button type="submit" className="btn btn-success" style={{ background: 'var(--success-color)', color: '#fff', border: 'none' }}>
               Save
             </button>
@@ -218,17 +423,13 @@ const BallManagement = () => {
       {/* Filters Section */}
       <div className="glass-card mb-4 flex justify-between items-center" style={{ padding: '1rem 1.5rem', flexWrap: 'wrap', gap: '1rem', position: 'relative', zIndex: 10 }}>
         <div className="flex items-center" style={{ gap: '1rem', flex: 1, minWidth: '250px' }}>
-          <div style={{ position: 'relative', flex: 1 }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-            <input 
-              type="text" 
-              className="form-control" 
-              placeholder="Search player, reason, or description..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ paddingLeft: '2.5rem' }}
-            />
-          </div>
+          <SearchInput
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            placeholder="Search player, reason, or description..."
+            containerStyle={{ flex: 1 }}
+          />
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div style={{ width: '200px' }}>
@@ -290,7 +491,7 @@ const BallManagement = () => {
                   const isRecovered = !!ball.recovered;
                   return (
                     <tr key={ball.id} onClick={() => setViewingBall(ball)} style={{ cursor: 'pointer' }}>
-                      <td>{format(new Date(ball.date), 'dd MMM yy, HH:mm')}</td>
+                      <td>{format(new Date(ball.date), 'dd MMM yyyy')}</td>
                       <td>
                         <span className={`badge ${ball.type === 'ADDED' ? 'badge-success' : 'badge-danger'}`}>
                           {ball.type}
@@ -354,6 +555,69 @@ const BallManagement = () => {
           </table>
         </div>
       </div>
+
+      {showPasteModal && (
+        <Modal isOpen={showPasteModal} onClose={() => setShowPasteModal(false)} title="Paste JSON to import">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDropActive(true);
+              }}
+              onDragLeave={() => setDropActive(false)}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setDropActive(false);
+                const file = e.dataTransfer.files?.[0];
+                if (!file) return;
+                const allowedExtensions = ['.json', '.txt', '.xlsx', '.xls', '.docx'];
+                const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+                if (!allowedExtensions.includes(fileExtension)) {
+                  setImportStatus('Only .json, .txt, .xlsx, .xls, and .docx files are allowed');
+                  setTimeout(() => setImportStatus(''), 3000);
+                  return;
+                }
+                if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.docx')) {
+                  setImportStatus('Error: Excel and Word files require conversion. Please export as CSV or JSON first.');
+                  setTimeout(() => setImportStatus(''), 3000);
+                  return;
+                }
+                try {
+                  const records = await parseImportedFile(file);
+                  const validation = validateBallRecords(records);
+                  if (!validation.valid) {
+                    setImportStatus(validation.message);
+                    setTimeout(() => setImportStatus(''), 3000);
+                    return;
+                  }
+                  await importBallRecords(records);
+                } catch (err) {
+                  setImportStatus(`Error: ${err.message}`);
+                  setTimeout(() => setImportStatus(''), 3000);
+                }
+              }}
+              style={{ border: dropActive ? '2px dashed var(--success-color)' : '2px dashed rgba(255,255,255,0.06)', borderRadius: '8px', padding: '1rem', textAlign: 'center', background: dropActive ? 'rgba(124,58,237,0.06)' : 'transparent', color: 'var(--text-secondary)' }}
+            >
+              <div style={{ fontSize: '0.95rem', marginBottom: '0.5rem' }}>Drag & drop records file here</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>or paste JSON below</div>
+            </div>
+            <textarea
+              value={pasteJsonText}
+              onChange={(e) => setPasteJsonText(e.target.value)}
+              placeholder='[ { "player": "Name", "quantity": 2, "date": "2026-05-16", "type": "ADDED" } ]'
+              style={{ minHeight: '180px', width: '100%', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--panel-bg)', color: 'var(--text-color)' }}
+            />
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button className="btn" onClick={() => setShowPasteModal(false)} style={{ background: '#ffffff', color: '#000000', border: '1px solid var(--border-color)' }}>
+                Cancel
+              </button>
+              <button className="btn btn-success" onClick={handleSubmitPasteJson} style={{ background: 'linear-gradient(90deg,#7c3aed,#8b5cf6)', color: '#fff' }}>
+                Import
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Edit Modal */}
       {isAdmin && (
@@ -429,6 +693,14 @@ const BallManagement = () => {
                 />
               </div>
 
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label>Date</label>
+                <DatePicker
+                  value={editingBall.date}
+                  onChange={(iso) => setEditingBall({ ...editingBall, date: iso })}
+                />
+              </div>
+
               <button type="submit" className="btn btn-primary" style={{ marginTop: '1rem' }}>
                 Save Changes
               </button>
@@ -444,7 +716,7 @@ const BallManagement = () => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Date</p>
-                <p style={{ fontWeight: 500 }}>{format(new Date(viewingBall.date), 'dd MMMM yyyy, HH:mm')}</p>
+                <p style={{ fontWeight: 500 }}>{format(new Date(viewingBall.date), 'dd MMMM yyyy')}</p>
               </div>
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Type</p>

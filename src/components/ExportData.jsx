@@ -72,7 +72,7 @@ const ExportData = () => {
       doc.text(`Total Expense: Rs ${totalExpense}`, 14, finalY + 26);
       doc.setTextColor(15, 23, 42);
       doc.setFont(undefined, 'bold');
-      doc.text(`Current Balance: Rs ${totalIncopeme - totalExpense}`, 14, finalY + 34);
+      doc.text(`Current Balance: Rs ${totalIncome - totalExpense}`, 14, finalY + 34);
 
       const fundPdfBlob = doc.output('blob');
       const fundUrl = URL.createObjectURL(fundPdfBlob);

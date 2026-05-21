@@ -1,9 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useStore, showConfirm, showPrompt } from '../store/useStore';
-import { Plus, Trash2, ArrowUpDown, Search, PencilLine, RotateCcw } from 'lucide-react';
+import { Plus, Trash2, ArrowUpDown, PencilLine, RotateCcw } from 'lucide-react';
 import Modal from '../components/Modal';
 import DatePicker from '../components/DatePicker';
 import { format } from 'date-fns';
+import SearchInput from '../components/SearchInput';
+import { parseJsonImportedFile, validatePlayerImportRecords } from '../utils/importRecords';
 
 const OWNER_NAME = import.meta.env.VITE_OWNER_NAME || 'Rahil';
 
@@ -12,6 +14,11 @@ const PlayerManagement = () => {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [viewingPlayer, setViewingPlayer] = useState(null);
+  const [importStatus, setImportStatus] = useState('');
+  const [showImportMenu, setShowImportMenu] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteJsonText, setPasteJsonText] = useState('');
+  const [dropActive, setDropActive] = useState(false);
 
   const [showSetRoleModal, setShowSetRoleModal] = useState(false);
   const [setRoleData, setSetRoleData] = useState({
@@ -32,6 +39,72 @@ const PlayerManagement = () => {
     addPlayer({ name });
     setName('');
     setShowForm(false);
+  };
+
+  const handleImportPlayers = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith('.json')) {
+      setImportStatus('Error: Only .json files are allowed for player import');
+      setTimeout(() => setImportStatus(''), 3000);
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      const records = await parseJsonImportedFile(file);
+      const validation = validatePlayerImportRecords(records);
+
+      if (!validation.valid) {
+        setImportStatus(validation.message);
+        setTimeout(() => setImportStatus(''), 3000);
+        e.target.value = '';
+        return;
+      }
+
+      let importedCount = 0;
+      validation.records.forEach((record) => {
+        addPlayer({ name: record.name });
+        importedCount++;
+      });
+
+      setImportStatus(`Successfully imported ${importedCount} player(s)!`);
+      setTimeout(() => setImportStatus(''), 3000);
+    } catch (error) {
+      setImportStatus(`Error: ${error.message}`);
+      setTimeout(() => setImportStatus(''), 3000);
+    }
+
+    e.target.value = '';
+  };
+
+  const handleSubmitPasteJson = async () => {
+    try {
+      const parsed = JSON.parse(pasteJsonText);
+      const records = Array.isArray(parsed) ? parsed : [parsed];
+      const validation = validatePlayerImportRecords(records);
+
+      if (!validation.valid) {
+        setImportStatus(validation.message);
+        setTimeout(() => setImportStatus(''), 3000);
+        setShowPasteModal(false);
+        return;
+      }
+
+      let importedCount = 0;
+      validation.records.forEach((record) => {
+        addPlayer({ name: record.name });
+        importedCount++;
+      });
+
+      setImportStatus(`Successfully imported ${importedCount} player(s)!`);
+      setTimeout(() => setImportStatus(''), 3000);
+    } catch (error) {
+      setImportStatus(`Error: ${error.message}`);
+      setTimeout(() => setImportStatus(''), 3000);
+    }
+    setShowPasteModal(false);
   };
 
   const handleDelete = async (e, id) => {
@@ -97,24 +170,35 @@ const PlayerManagement = () => {
   const processedPlayers = useMemo(() => {
     let result = [...players].map(player => {
       const playerFunds = funds.filter(f => f.playerId === player.id);
-      const actualContribution = playerFunds
-        .filter(f => f.type === 'INCOME' && f.category === 'Other')
+      const incomeFunds = playerFunds.filter(f => f.type === 'INCOME');
+      const contributionByCategory = incomeFunds.reduce((acc, fund) => {
+        const category = fund.category || 'Other';
+        acc[category] = (acc[category] || 0) + (Number(fund.amount) || 0);
+        return acc;
+      }, {});
+      const totalContribution = incomeFunds
         .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
       const ballsLostQuantity = balls
         .filter(b => b.playerId === player.id && b.type === 'LOST')
         .reduce((sum, b) => sum + (Number(b.quantity) || 0), 0);
+      const ballsRecoveredCount = balls
+        .filter(b => b.playerId === player.id && b.type === 'LOST' && b.recovered)
+        .length;
       const recoveredMoneyAmount = playerFunds
         .filter(f => f.category === 'Balls' && f.type === 'INCOME')
         .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+      const ballRecords = balls.filter(b => b.playerId === player.id);
 
       return {
         ...player,
-        totalContribution: actualContribution,
-        actualContribution,
+        totalContribution,
+        actualContribution: totalContribution,
         ballsLostQuantity,
+        ballsRecoveredCount,
         recoveredMoneyAmount,
+        contributionByCategory,
         contributions: playerFunds,
-        ballRecords: balls.filter(b => b.playerId === player.id)
+        ballRecords,
       };
     });
 
@@ -145,11 +229,112 @@ const PlayerManagement = () => {
       <div className="flex justify-between items-center mb-6" style={{ flexWrap: 'wrap', gap: '1rem' }}>
         <h1>Players</h1>
         {isAdmin && (
-          <button className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
-            <Plus size={18} /> Add Player
-          </button>
+          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
+              <Plus size={18} /> Add Player
+            </button>
+            <div style={{ position: 'relative' }}>
+              <button
+                className="btn btn-primary"
+                onClick={() => setShowImportMenu(!showImportMenu)}
+                style={{ background: 'var(--secondary-color)', border: 'none' }}
+              >
+                📥 Import JSON
+              </button>
+              {showImportMenu && (
+                <div className="custom-select-menu" style={{ position: 'absolute', right: 0, marginTop: '0.5rem', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', zIndex: 9999, boxShadow: '0 8px 24px rgba(0,0,0,0.6)', minWidth: '200px', color: 'var(--text-color)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    <button className="btn" onClick={() => { setShowImportMenu(false); document.getElementById('import-players-input')?.click(); }} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Select from Local</button>
+                    <button className="btn" onClick={() => { setShowImportMenu(false); setPasteJsonText(''); setShowPasteModal(true); }} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Adding here (Paste JSON)</button>
+                  </div>
+                </div>
+              )}
+              <input
+                id="import-players-input"
+                type="file"
+                accept=".json"
+                onChange={handleImportPlayers}
+                style={{ display: 'none' }}
+              />
+            </div>
+            {/* <button
+              className="btn btn-primary"
+              onClick={() => {
+                const template = [{ name: 'Player Name' }];
+                const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'players-template.json';
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              style={{ background: 'transparent', border: '1px solid var(--border-color)' }}
+            >
+              ⤓ Download Template
+            </button> */}
+          </div>
         )}
       </div>
+
+      {importStatus && (
+        <div style={{
+          padding: '1rem',
+          background: importStatus.includes('Error') ? 'var(--danger-bg)' : 'var(--success-bg)',
+          border: importStatus.includes('Error') ? '1px solid rgba(239, 68, 68, 0.2)' : '1px solid rgba(16, 185, 129, 0.2)',
+          borderRadius: 'var(--radius-md)',
+          color: importStatus.includes('Error') ? 'var(--danger-color)' : 'var(--success-color)',
+          marginBottom: '1rem'
+        }}>
+          {importStatus}
+        </div>
+      )}
+
+      <Modal isOpen={showPasteModal} onClose={() => setShowPasteModal(false)} title="Paste Players JSON">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
+            onDragLeave={() => setDropActive(false)}
+            onDrop={async (e) => {
+              e.preventDefault();
+              setDropActive(false);
+              const file = e.dataTransfer.files?.[0];
+              if (!file) return;
+              if (!file.name.endsWith('.json')) {
+                setImportStatus('Error: Only .json files are allowed for player import');
+                setTimeout(() => setImportStatus(''), 3000);
+                return;
+              }
+              try {
+                const records = await parseJsonImportedFile(file);
+                const validation = validatePlayerImportRecords(records);
+                if (!validation.valid) {
+                  setImportStatus(validation.message);
+                  setTimeout(() => setImportStatus(''), 3000);
+                  return;
+                }
+                let importedCount = 0;
+                validation.records.forEach((record) => { addPlayer({ name: record.name }); importedCount++; });
+                setImportStatus(`Successfully imported ${importedCount} player(s)!`);
+                setTimeout(() => setImportStatus(''), 3000);
+                setShowPasteModal(false);
+              } catch (err) {
+                setImportStatus(`Error: ${err.message}`);
+                setTimeout(() => setImportStatus(''), 3000);
+              }
+            }}
+            style={{ border: dropActive ? '2px dashed var(--success-color)' : '2px dashed rgba(255,255,255,0.06)', borderRadius: '8px', padding: '1rem', textAlign: 'center', background: dropActive ? 'rgba(124,58,237,0.06)' : 'transparent', color: 'var(--text-secondary)' }}
+          >
+            <div style={{ fontSize: '0.95rem', marginBottom: '0.5rem' }}>Drag & drop players JSON here</div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>or paste JSON below</div>
+          </div>
+          <textarea value={pasteJsonText} onChange={(e) => setPasteJsonText(e.target.value)} placeholder='Paste JSON array of players here e.g. [{"name":"Player 1"}]' style={{ width: '100%', minHeight: '160px', fontFamily: 'monospace', padding: '0.5rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--panel-bg)', color: 'var(--text-color)' }} />
+          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+            <button className="btn" onClick={() => setShowPasteModal(false)} style={{ background: '#ffffff', color: '#000000', border: '1px solid var(--border-color)' }}>Cancel</button>
+            <button className="btn btn-primary" onClick={handleSubmitPasteJson} style={{ background: 'linear-gradient(90deg,#7c3aed,#8b5cf6)', color: '#fff', border: 'none' }}>Import</button>
+          </div>
+        </div>
+      </Modal>
 
       {isAdmin && showForm && (
         <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out' }}>
@@ -175,17 +360,13 @@ const PlayerManagement = () => {
 
       {/* Filters Section */}
       <div className="glass-card mb-4" style={{ padding: '1rem 1.5rem' }}>
-        <div style={{ position: 'relative', maxWidth: '400px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-          <input
-            type="text"
-            className="form-control"
-            placeholder="Search players..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '2.5rem' }}
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onClear={() => setSearchQuery('')}
+          placeholder="Search players..."
+          containerStyle={{ maxWidth: '400px' }}
+        />
       </div>
 
       <div className="glass-card">
@@ -273,7 +454,7 @@ const PlayerManagement = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Total Contributed</p>
-                <p style={{ fontWeight: 700, fontSize: '1.25rem', color: 'var(--success-color)' }}>₹{viewingPlayer.actualContribution}</p>
+                <p style={{ fontWeight: 700, fontSize: '1.25rem', color: 'var(--success-color)' }}>₹{viewingPlayer.totalContribution}</p>
               </div>
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Balls Lost</p>
@@ -285,12 +466,49 @@ const PlayerManagement = () => {
               </div>
             </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
+              {Object.entries(viewingPlayer.contributionByCategory || {}).map(([category, amount]) => (
+                <div key={category} style={{ background: 'rgba(255,255,255,0.03)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-md)' }}>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginBottom: '0.25rem' }}>{category}</p>
+                  <p style={{ fontWeight: 700, fontSize: '1.05rem' }}>₹{amount}</p>
+                </div>
+              ))}
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Player ID</p>
                 <p style={{ fontWeight: 600, fontSize: '1.05rem' }}>#{viewingPlayer.id}</p>
               </div>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Recovered Balls</p>
+                <p style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--success-color)' }}>{viewingPlayer.ballsRecoveredCount || 0}</p>
+              </div>
             </div>
+
+            {viewingPlayer.ballRecords && viewingPlayer.ballRecords.length > 0 && (
+              <div style={{ marginTop: '0.5rem' }}>
+                <h3 style={{ marginBottom: '1rem', fontSize: '0.95rem', fontWeight: 600 }}>Ball Activity</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {[...viewingPlayer.ballRecords]
+                    .sort((a, b) => new Date(b.date) - new Date(a.date))
+                    .map((ballRecord) => (
+                      <div key={ballRecord.id} style={{ background: 'rgba(0,0,0,0.2)', padding: '0.75rem', borderRadius: 'var(--radius-md)', borderLeft: `3px solid ${ballRecord.type === 'LOST' ? 'var(--danger-color)' : 'var(--success-color)'}` }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'start' }}>
+                          <div>
+                            <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginBottom: '0.3rem' }}>{format(new Date(ballRecord.date), 'dd MMM yyyy')}</p>
+                            <p style={{ fontWeight: 500, margin: 0 }}>{ballRecord.type} - Qty {ballRecord.quantity}</p>
+                            {ballRecord.reason && <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{ballRecord.reason}</p>}
+                          </div>
+                          <span className={`badge ${ballRecord.recovered ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>
+                            {ballRecord.recovered ? 'Recovered' : 'Pending'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {/* Contributions by Category */}
             {viewingPlayer.contributions && viewingPlayer.contributions.length > 0 ? (
@@ -318,7 +536,7 @@ const PlayerManagement = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '1rem' }}>
                           <div style={{ flex: 1 }}>
                             <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginBottom: '0.3rem' }}>
-                              {format(new Date(contrib.date), 'dd MMM yyyy, HH:mm')}
+                              {format(new Date(contrib.date), 'dd MMM yyyy')}
                             </p>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
                               <p style={{ fontWeight: 500, margin: 0 }}>

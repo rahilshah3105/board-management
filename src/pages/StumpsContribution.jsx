@@ -1,17 +1,24 @@
 import { useState, useMemo } from 'react';
-import { useStore, showPrompt, showAlert } from '../store/useStore';
-import { Search, ArrowUpDown, Plus } from 'lucide-react';
+import { useStore, showPrompt, showAlert, showConfirm } from '../store/useStore';
+import { ArrowUpDown, Plus, Edit2, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import CustomSelect from '../components/CustomSelect';
 import DatePicker from '../components/DatePicker';
-import { parseImportedFile, validateImportedRecords } from '../utils/importRecords';
+import Modal from '../components/Modal';
+import SearchInput from '../components/SearchInput';
+import { parseImportedFile, parseJsonImportedFile, validateImportedRecords } from '../utils/importRecords';
 
 const StumpsContribution = () => {
-  const { funds, players, addFund, isAdmin, addPlayer } = useStore();
+  const { funds, players, addFund, isAdmin, addPlayer, updateFund, removeFund } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: 'date', direction: 'desc' });
   const [showForm, setShowForm] = useState(false);
   const [importStatus, setImportStatus] = useState('');
+  const [showImportMenu, setShowImportMenu] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteJsonText, setPasteJsonText] = useState('');
+  const [dropActive, setDropActive] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
   const [formData, setFormData] = useState({
     amount: '',
     type: 'INCOME',
@@ -27,6 +34,83 @@ const StumpsContribution = () => {
       const newId = addPlayer({ name: playerName.trim() });
       setFormData({ ...formData, playerId: newId });
     }
+  };
+
+  const handleSelectFromLocal = () => {
+    setShowImportMenu(false);
+    document.getElementById('import-file-input-stumps')?.click();
+  };
+
+  const handleOpenPasteModal = () => {
+    setShowImportMenu(false);
+    setPasteJsonText('');
+    setShowPasteModal(true);
+  };
+
+  const handleSubmitPasteJson = async () => {
+    try {
+      const parsed = JSON.parse(pasteJsonText);
+      const records = Array.isArray(parsed) ? parsed : [parsed];
+      const validation = validateImportedRecords(records);
+      if (!validation.valid) {
+        setImportStatus(validation.message);
+        setShowPasteModal(false);
+        setTimeout(() => setImportStatus(''), 3000);
+        return;
+      }
+
+      let importedCount = 0;
+      for (const record of validation.records) {
+        const playerName = record.player;
+        const amount = record.amount;
+        const date = record.date;
+        const description = record.description || '';
+
+        let playerId = players.find(p => p.name.toLowerCase() === playerName.toLowerCase())?.id;
+        if (!playerId) {
+          playerId = addPlayer({ name: playerName });
+        }
+
+        addFund({
+          amount: Number(amount),
+          type: 'INCOME',
+          playerId,
+          category: 'Stumps',
+          description,
+          date: new Date(date).toISOString()
+        });
+        importedCount++;
+      }
+
+      setImportStatus(`Successfully imported ${importedCount} record(s)!`);
+      setTimeout(() => setImportStatus(''), 3000);
+    } catch (err) {
+      setImportStatus(`Error: ${err.message}`);
+      setTimeout(() => setImportStatus(''), 3000);
+    }
+    setShowPasteModal(false);
+  };
+
+  const handleDeleteEntry = async (id) => {
+    const confirmed = await showConfirm('Delete this contribution?');
+    if (!confirmed) return;
+    removeFund(id);
+  };
+
+  const handleEditOpen = (entry) => {
+    setEditingEntry({ ...entry });
+  };
+
+  const handleEditSave = () => {
+    if (!editingEntry) return;
+    const updated = {
+      amount: Number(editingEntry.amount),
+      playerId: editingEntry.playerId,
+      description: editingEntry.description || '',
+      date: editingEntry.date ? new Date(editingEntry.date).toISOString() : new Date().toISOString()
+    };
+    updateFund(editingEntry.id, updated);
+    setEditingEntry(null);
   };
 
   const handleImportRecords = async (e) => {
@@ -166,6 +250,40 @@ const StumpsContribution = () => {
     return result;
   }, [funds, players, searchQuery, sortConfig]);
 
+  const groupedByDate = useMemo(() => {
+    const groups = {};
+    stumpsEntries.forEach(entry => {
+      const key = format(new Date(entry.date), 'yyyy-MM-dd');
+      if (!groups[key]) groups[key] = { date: key, entries: [], subtotal: 0 };
+      groups[key].entries.push(entry);
+      groups[key].subtotal += Number(entry.amount) || 0;
+    });
+
+    let arr = Object.values(groups);
+    arr.sort((a, b) => {
+      return sortConfig.direction === 'desc'
+        ? new Date(b.date).getTime() - new Date(a.date).getTime()
+        : new Date(a.date).getTime() - new Date(b.date).getTime();
+    });
+
+    arr = arr.map((group) => {
+      group.entries.sort((a, b) => {
+        if (sortConfig.key === 'player') {
+          return sortConfig.direction === 'asc'
+            ? a.playerName.localeCompare(b.playerName)
+            : b.playerName.localeCompare(a.playerName);
+        }
+        if (sortConfig.key === 'amount') {
+          return sortConfig.direction === 'desc' ? b.amount - a.amount : a.amount - b.amount;
+        }
+        return 0;
+      });
+      return group;
+    });
+
+    return arr;
+  }, [stumpsEntries, sortConfig]);
+
   return (
     <div className="page-container" style={{ animation: 'fadeIn 0.2s ease' }}>
       <div className="flex justify-between items-center mb-6" style={{ flexWrap: 'wrap', gap: '1rem' }}>
@@ -182,20 +300,30 @@ const StumpsContribution = () => {
             <button className="btn btn-primary mb-6" onClick={() => setShowForm(!showForm)}>
               <Plus size={18} /> Add Entry
             </button>
-            <button 
-              className="btn btn-primary mb-6" 
-              onClick={() => document.getElementById('import-file-input-stumps')?.click()}
-              style={{ background: 'var(--secondary-color)', border: 'none' }}
-            >
-              📥 Import Records
-            </button>
-            <input 
-              id="import-file-input-stumps"
-              type="file" 
-              accept=".json,.txt,.xlsx,.xls,.docx"
-              onChange={handleImportRecords}
-              style={{ display: 'none' }}
-            />
+            <div style={{ position: 'relative' }}>
+              <button
+                className="btn btn-primary mb-6"
+                onClick={() => setShowImportMenu(!showImportMenu)}
+                style={{ background: 'var(--secondary-color)', border: 'none' }}
+              >
+                📥 Import Records
+              </button>
+              {showImportMenu && (
+                <div style={{ position: 'absolute', right: 0, marginTop: '0.5rem', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', zIndex: 9999, boxShadow: '0 8px 24px rgba(0,0,0,0.6)', minWidth: '200px', color: 'var(--text-color)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                    <button className="btn" onClick={handleSelectFromLocal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Select from Local</button>
+                    <button className="btn" onClick={handleOpenPasteModal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Adding here (Paste JSON)</button>
+                  </div>
+                </div>
+              )}
+              <input
+                id="import-file-input-stumps"
+                type="file"
+                accept=".json,.txt,.xlsx,.xls,.docx"
+                onChange={handleImportRecords}
+                style={{ display: 'none' }}
+              />
+            </div>
           </div>
         )}
       </div>
@@ -269,59 +397,151 @@ const StumpsContribution = () => {
       )}
 
       <div className="glass-card mb-4" style={{ padding: '1rem 1.5rem' }}>
-        <div style={{ position: 'relative', maxWidth: '400px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-          <input 
-            type="text" 
-            className="form-control" 
-            placeholder="Search players..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '2.5rem' }}
-          />
-        </div>
+        <SearchInput
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onClear={() => setSearchQuery('')}
+          placeholder="Search players..."
+          containerStyle={{ maxWidth: '400px' }}
+        />
       </div>
 
       <div className="glass-card">
-        <div className="table-container">
-          <table className="modern-table">
-            <thead>
-              <tr>
-                <th style={{ width: '80px' }}>ID</th>
-                <th onClick={() => handleSort('date')} style={{ cursor: 'pointer' }}>
-                  Date <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'date' ? 1 : 0.3 }} />
-                </th>
-                <th onClick={() => handleSort('player')} style={{ cursor: 'pointer' }}>
-                  Player <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'player' ? 1 : 0.3 }} />
-                </th>
-                <th className="text-right" onClick={() => handleSort('amount')} style={{ cursor: 'pointer' }}>
-                  Amount (₹) <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'amount' ? 1 : 0.3 }} />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {stumpsEntries.length === 0 ? (
-                <tr>
-                  <td colSpan="4" className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
-                    No contributions found.
-                  </td>
-                </tr>
-              ) : (
-                stumpsEntries.map((entry, index) => (
-                  <tr key={entry.id}>
-                    <td style={{ color: 'var(--text-secondary)' }}>#{index + 1}</td>
-                    <td style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{format(new Date(entry.date), 'dd MMM yyyy')}</td>
-                    <td style={{ fontWeight: 500 }}>{entry.playerName}</td>
-                    <td className="text-right" style={{ fontWeight: 600, color: 'var(--success-color)', fontSize: '1.1rem' }}>
-                      ₹{entry.amount}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        {stumpsEntries.length === 0 ? (
+          <div className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>No contributions found.</div>
+        ) : (
+          groupedByDate.map((group) => (
+            <div key={group.date} style={{ marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <h3 style={{ margin: 0 }}>{format(new Date(group.date), 'dd MMM yyyy')}</h3>
+                <div style={{ fontWeight: 700, color: 'var(--success-color)' }}>Subtotal: ₹{group.subtotal}</div>
+              </div>
+
+              <div className="table-container">
+                <table className="modern-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '80px' }}>ID</th>
+                      <th>Player</th>
+                      <th className="text-right">Amount (₹)</th>
+                      <th style={{ width: '120px', textAlign: 'center' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {group.entries.map((entry, idx) => (
+                      <tr key={`${group.date}-${entry.id || idx}`}>
+                        <td style={{ color: 'var(--text-secondary)' }}>#{idx + 1}</td>
+                        <td style={{ fontWeight: 500 }}>{entry.playerName}</td>
+                        <td className="text-right" style={{ fontWeight: 600, color: 'var(--success-color)', fontSize: '1.1rem' }}>₹{entry.amount}</td>
+                        <td style={{ textAlign: 'center' }}>
+                          {isAdmin && (
+                            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                              <button className="btn" onClick={() => handleEditOpen({ ...entry, date: entry.date })} style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)' }} title="Edit"><Edit2 size={16} /></button>
+                              <button className="btn" onClick={() => handleDeleteEntry(entry.id)} style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)' }} title="Delete"><Trash2 size={16} /></button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))
+        )}
       </div>
+      {showPasteModal && (
+        <Modal isOpen={showPasteModal} onClose={() => setShowPasteModal(false)} title="Paste JSON to import">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
+              onDragLeave={() => setDropActive(false)}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setDropActive(false);
+                const file = e.dataTransfer.files?.[0];
+                if (!file) return;
+                const allowedExtensions = ['.json', '.txt', '.xlsx', '.xls', '.docx'];
+                const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+                if (!allowedExtensions.includes(fileExtension)) {
+                  setImportStatus('Only .json, .txt, .xlsx, .xls, and .docx files are allowed');
+                  setTimeout(() => setImportStatus(''), 3000);
+                  return;
+                }
+                if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.docx')) {
+                  setImportStatus('Error: Excel and Word files require conversion. Please export as CSV or JSON first.');
+                  setTimeout(() => setImportStatus(''), 3000);
+                  return;
+                }
+                try {
+                  const records = await parseImportedFile(file);
+                  const validation = validateImportedRecords(records);
+                  if (!validation.valid) {
+                    setImportStatus(validation.message);
+                    setTimeout(() => setImportStatus(''), 3000);
+                    return;
+                  }
+                  let importedCount = 0;
+                  for (const record of validation.records) {
+                    const playerName = record.player;
+                    const amount = record.amount;
+                    const date = record.date;
+                    const description = record.description || '';
+
+                    let playerId = players.find(p => p.name.toLowerCase() === playerName.toLowerCase())?.id;
+                    if (!playerId) playerId = addPlayer({ name: playerName });
+
+                    addFund({ amount: Number(amount), type: 'INCOME', playerId, category: 'Stumps', description, date: new Date(date).toISOString() });
+                    importedCount++;
+                  }
+                  setImportStatus(`Successfully imported ${importedCount} record(s)!`);
+                  setTimeout(() => setImportStatus(''), 3000);
+                  setShowPasteModal(false);
+                } catch (err) {
+                  setImportStatus(`Error: ${err.message}`);
+                  setTimeout(() => setImportStatus(''), 3000);
+                }
+              }}
+              style={{ border: dropActive ? '2px dashed var(--success-color)' : '2px dashed rgba(255,255,255,0.06)', borderRadius: '8px', padding: '1rem', textAlign: 'center', background: dropActive ? 'rgba(124,58,237,0.06)' : 'transparent', color: 'var(--text-secondary)' }}
+            >
+              <div style={{ fontSize: '0.95rem', marginBottom: '0.5rem' }}>Drag & drop records file here</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>or paste JSON below</div>
+            </div>
+            <textarea value={pasteJsonText} onChange={(e) => setPasteJsonText(e.target.value)} placeholder='[ { "player": "Name", "amount": 100, "date": "2026-05-16" } ]' style={{ minHeight: '180px', width: '100%', padding: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--panel-bg)', color: 'var(--text-color)' }} />
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button className="btn" onClick={() => setShowPasteModal(false)} style={{ background: '#ffffff', color: '#000000', border: '1px solid var(--border-color)' }}>Cancel</button>
+              <button className="btn btn-success" onClick={handleSubmitPasteJson} style={{ background: 'linear-gradient(90deg,#7c3aed,#8b5cf6)', color: '#fff' }}>Import</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {editingEntry && (
+        <Modal isOpen={!!editingEntry} onClose={() => setEditingEntry(null)} title="Edit Contribution">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="form-group">
+              <label>Amount (₹)</label>
+              <input type="number" className="form-control" value={editingEntry.amount} onChange={(e) => setEditingEntry({ ...editingEntry, amount: e.target.value })} />
+            </div>
+            <div className="form-group">
+              <label>Player</label>
+              <CustomSelect value={editingEntry.playerId} onChange={(val) => setEditingEntry({ ...editingEntry, playerId: val })} options={playerOptions} placeholder="Select player" />
+            </div>
+            <div className="form-group">
+              <label>Date</label>
+              <DatePicker value={editingEntry.date} onChange={(iso) => setEditingEntry({ ...editingEntry, date: iso })} />
+            </div>
+            <div className="form-group">
+              <label>Description</label>
+              <input type="text" className="form-control" value={editingEntry.description || ''} onChange={(e) => setEditingEntry({ ...editingEntry, description: e.target.value })} />
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button className="btn" onClick={() => setEditingEntry(null)} style={{ background: 'transparent', color: 'var(--primary-color)' }}>Cancel</button>
+              <button className="btn btn-success" onClick={handleEditSave} style={{ background: 'var(--success-color)', color: '#fff' }}>Save</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };

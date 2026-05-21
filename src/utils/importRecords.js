@@ -1,3 +1,5 @@
+import * as XLSX from 'xlsx';
+
 const normalizeKey = (value) => value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const getFieldValue = (record, keys) => {
@@ -78,6 +80,21 @@ export const parseDelimitedRecords = (text) => {
 };
 
 export const parseImportedFile = async (file) => {
+  // Excel files
+  if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+    const ab = await file.arrayBuffer();
+    const workbook = XLSX.read(ab, { type: 'array' });
+    const sheetName = workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    const json = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    return json;
+  }
+
+  // Word documents not supported client-side
+  if (file.name.endsWith('.docx')) {
+    throw new Error('Excel and Word files require conversion. Please export as CSV or JSON first.');
+  }
+
   const text = await file.text();
 
   if (file.name.endsWith('.json')) {
@@ -86,4 +103,67 @@ export const parseImportedFile = async (file) => {
   }
 
   return parseDelimitedRecords(text);
+};
+
+export const parseJsonImportedFile = async (file) => {
+  const text = await file.text();
+  const parsed = JSON.parse(text);
+  return Array.isArray(parsed) ? parsed : [parsed];
+};
+
+export const validatePlayerImportRecords = (records) => {
+  if (!Array.isArray(records) || records.length === 0) {
+    return {
+      valid: false,
+      message: 'Error: Invalid file structure. Please include at least one player with a name.'
+    };
+  }
+
+  const invalidIndex = records.findIndex((record) => {
+    const name = record.name || record.Name || record.player || record.Player;
+    return !name || !String(name).trim();
+  });
+
+  if (invalidIndex !== -1) {
+    return {
+      valid: false,
+      message: `Error: Invalid player data in row ${invalidIndex + 2}. Expected a name field.`
+    };
+  }
+
+  return {
+    valid: true,
+    records: records.map((record) => ({
+      name: String(record.name || record.Name || record.player || record.Player).trim()
+    }))
+  };
+};
+
+export const validateRuleImportRecords = (records) => {
+  if (!Array.isArray(records) || records.length === 0) {
+    return {
+      valid: false,
+      message: 'Error: Invalid file structure. Please include at least one rule with a title.'
+    };
+  }
+
+  const invalidIndex = records.findIndex((record) => {
+    const title = record.title || record.Title;
+    return !title || !String(title).trim();
+  });
+
+  if (invalidIndex !== -1) {
+    return {
+      valid: false,
+      message: `Error: Invalid rule data in row ${invalidIndex + 2}. Expected a title field.`
+    };
+  }
+
+  return {
+    valid: true,
+    records: records.map((record) => ({
+      title: String(record.title || record.Title).trim(),
+      content: String(record.content || record.Content || '').trim()
+    }))
+  };
 };

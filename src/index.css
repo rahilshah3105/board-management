@@ -140,6 +140,7 @@ a:hover {
   margin-left: 260px;
   /* Sidebar width */
   transition: margin-left var(--transition-fast);
+  min-width: 0;
 }
 
 @media (max-width: 768px) {

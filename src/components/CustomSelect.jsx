@@ -69,19 +69,50 @@ const CustomSelect = ({ options, value, onChange, placeholder = 'Select an optio
 
   return (
     <div className={`custom-select-container ${className}`} ref={dropdownRef}>
-      <input
-        ref={triggerRef}
-        type="text"
-        className="form-control"
-        placeholder={selectedOption ? selectedOption.label : placeholder}
-        value={searchInput}
-        onChange={(e) => {
-          setSearchInput(e.target.value);
-          if (!isOpen) setIsOpen(true);
-        }}
-        onFocus={() => setIsOpen(true)}
-        onKeyDown={handleKeyDown}
-      />
+      <div style={{ position: 'relative' }}>
+        <input
+          ref={triggerRef}
+          type="text"
+          className="form-control"
+          placeholder={selectedOption ? selectedOption.label : placeholder}
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            if (!isOpen) setIsOpen(true);
+          }}
+          onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
+          style={{ paddingRight: searchInput ? '2.5rem' : '0.75rem' }}
+        />
+        {searchInput && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setSearchInput('');
+              setIsOpen(true);
+              triggerRef.current?.focus();
+            }}
+            title="Clear"
+            aria-label="Clear search"
+            style={{
+              position: 'absolute',
+              right: '8px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-secondary)',
+              fontSize: '1.1rem',
+              cursor: 'pointer',
+              lineHeight: 1,
+            }}
+          >
+            ×
+          </button>
+        )}
+      </div>
 
       {isOpen && (
         createPortal(
