@@ -55,6 +55,19 @@ const DatePicker = ({ value, onChange, placeholder = 'Select date' }) => {
   const onYearSelect = (y) => setDisplayDate(new Date(y, getMonth(displayDate), 1));
   const onMonthSelect = (m) => setDisplayDate(new Date(getYear(displayDate), m, 1));
 
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [yearOpen, setYearOpen] = useState(false);
+
+  const years = Array.from({ length: 11 }, (_, i) => getYear(new Date()) - 5 + i);
+
+  const toggleMonth = () => { setMonthOpen((s) => !s); setYearOpen(false); };
+  const toggleYear = () => { setYearOpen((s) => !s); setMonthOpen(false); };
+
+  const onSelectMonth = (m) => { onMonthSelect(m); setMonthOpen(false); };
+  const onSelectYearLocal = (y) => { onYearSelect(y); setYearOpen(false); };
+
   return (
     <div ref={ref} style={{ position: 'relative', width: '100%' }}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -73,7 +86,7 @@ const DatePicker = ({ value, onChange, placeholder = 'Select date' }) => {
       </div>
 
       {open && (
-        <div style={{ 
+        <div className="datepicker-popup" style={{ 
           position: 'absolute', 
           top: 'calc(100% + 8px)', 
           zIndex: 9999, 
@@ -88,20 +101,35 @@ const DatePicker = ({ value, onChange, placeholder = 'Select date' }) => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
             <button type="button" onClick={prevMonth} style={{ background: 'rgba(255,255,255,0.05)', border: 'none', color: 'var(--text-primary)', width: '32px', height: '32px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', transition: 'background 0.2s' }} onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'} onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}>‹</button>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <select 
-                value={getMonth(displayDate)} 
-                onChange={(e) => onMonthSelect(Number(e.target.value))}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', outline: 'none', appearance: 'none', textAlign: 'center' }}
-              >
-                {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, idx) => <option key={m} value={idx} style={{ background: '#1a2235', color: '#fff' }}>{m}</option>)}
-              </select>
-              <select 
-                value={getYear(displayDate)} 
-                onChange={(e) => onYearSelect(Number(e.target.value))}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', outline: 'none', appearance: 'none', textAlign: 'center' }}
-              >
-                {Array.from({length: 11}, (_, i) => getYear(new Date()) - 5 + i).map(y => <option key={y} value={y} style={{ background: '#1a2235', color: '#fff' }}>{y}</option>)}
-              </select>
+              <div style={{ position: 'relative' }}>
+                <button type="button" className="dp-trigger" onClick={toggleMonth} aria-expanded={monthOpen}>
+                  {months[getMonth(displayDate)]} <span style={{ marginLeft: 6 }}>▾</span>
+                </button>
+                {monthOpen && (
+                  <div className="dp-menu" style={{ position: 'absolute', left: 0, top: 'calc(100% + 8px)', zIndex: 10000 }}>
+                    {months.map((m, idx) => (
+                      <div key={m} className={`dp-menu-item ${getMonth(displayDate) === idx ? 'selected' : ''}`} onClick={() => onSelectMonth(idx)}>
+                        {m}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ position: 'relative' }}>
+                <button type="button" className="dp-trigger" onClick={toggleYear} aria-expanded={yearOpen}>
+                  {getYear(displayDate)} <span style={{ marginLeft: 6 }}>▾</span>
+                </button>
+                {yearOpen && (
+                  <div className="dp-menu" style={{ position: 'absolute', left: 0, top: 'calc(100% + 8px)', zIndex: 10000 }}>
+                    {years.map((y) => (
+                      <div key={y} className={`dp-menu-item ${getYear(displayDate) === y ? 'selected' : ''}`} onClick={() => onSelectYearLocal(y)}>
+                        {y}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
             <button type="button" onClick={nextMonth} style={{ background: 'rgba(255,255,255,0.05)', border: 'none', color: 'var(--text-primary)', width: '32px', height: '32px', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', transition: 'background 0.2s' }} onMouseOver={e => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'} onMouseOut={e => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}>›</button>
           </div>

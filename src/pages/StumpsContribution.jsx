@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useStore, showPrompt, showAlert, showConfirm } from '../store/useStore';
-import { ArrowUpDown, Plus, Edit2, Trash2 } from 'lucide-react';
+import { ArrowUpDown, Plus, Edit2, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import CustomSelect from '../components/CustomSelect';
 import DatePicker from '../components/DatePicker';
@@ -19,6 +20,7 @@ const StumpsContribution = () => {
   const [pasteJsonText, setPasteJsonText] = useState('');
   const [dropActive, setDropActive] = useState(false);
   const [editingEntry, setEditingEntry] = useState(null);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [formData, setFormData] = useState({
     amount: '',
     type: 'INCOME',
@@ -26,6 +28,18 @@ const StumpsContribution = () => {
     description: '',
     date: ''
   });
+  const [searchParams] = useSearchParams();
+  const focusedDate = searchParams.get('date') || '';
+
+  useEffect(() => {
+    if (!focusedDate) return;
+    setCollapsedGroups((current) => ({ ...current, [focusedDate]: false }));
+    const timer = setTimeout(() => {
+      const section = document.getElementById(`group-${focusedDate}`);
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusedDate]);
 
   const handleAddNewPlayer = async (name) => {
     let playerName = name;
@@ -97,6 +111,24 @@ const StumpsContribution = () => {
     removeFund(id);
   };
 
+  const handleDeleteGroup = async (group) => {
+    if (!group?.entries?.length) return;
+
+    const confirmed = await showConfirm(
+      `Delete the entire ${format(new Date(group.date), 'dd MMM yyyy')} section with ${group.entries.length} contribution(s)?`
+    );
+    if (!confirmed) return;
+
+    group.entries.forEach((entry) => removeFund(entry.id));
+  };
+
+  const toggleGroup = (date) => {
+    setCollapsedGroups((current) => ({
+      ...current,
+      [date]: !current[date]
+    }));
+  };
+
   const handleEditOpen = (entry) => {
     setEditingEntry({ ...entry });
   };
@@ -119,7 +151,7 @@ const StumpsContribution = () => {
 
     const allowedExtensions = ['.json', '.txt', '.xlsx', '.xls', '.docx'];
     const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
-    
+
     if (!allowedExtensions.includes(fileExtension)) {
       setImportStatus('Only .json, .txt, .xlsx, .xls, and .docx files are allowed');
       setTimeout(() => setImportStatus(''), 3000);
@@ -174,7 +206,7 @@ const StumpsContribution = () => {
       setImportStatus(`Error importing file: ${error.message}`);
       setTimeout(() => setImportStatus(''), 3000);
     }
-    
+
     e.target.value = '';
   };
 
@@ -201,13 +233,13 @@ const StumpsContribution = () => {
         }
       }
     }
-    
+
     addFund({
       ...formData,
       category: 'Stumps',
       amount: Number(formData.amount)
     });
-    
+
     setFormData({ amount: '', type: 'INCOME', playerId: '', description: '', date: '' });
     setShowForm(false);
   };
@@ -216,7 +248,7 @@ const StumpsContribution = () => {
 
   const stumpsEntries = useMemo(() => {
     const stumpsData = funds.filter(f => f.category === 'Stumps' && f.type === 'INCOME');
-    
+
     let result = stumpsData.map((fund, index) => ({
       id: fund.id || index,
       date: fund.date,
@@ -286,14 +318,27 @@ const StumpsContribution = () => {
 
   return (
     <div className="page-container" style={{ animation: 'fadeIn 0.2s ease' }}>
-      <div className="flex justify-between items-center mb-6" style={{ flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
+      <div className="flex justify-between items-center mb-4" style={{ flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <Link
+            to="/funds"
+            className="btn"
+            style={{
+              padding: '0.5rem 1rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(74, 144, 226, 0.22), rgba(124, 58, 237, 0.24))',
+              color: '#ffffff',
+              border: '1px solid rgba(255,255,255,0.14)',
+              boxShadow: '0 10px 24px rgba(0,0,0,0.22)',
+              textDecoration: 'none',
+              marginBottom: '1.5rem',
+              fontWeight: 600,
+              letterSpacing: '0.01em'
+            }}
+          >
+            ← Back
+          </Link>
           <h1>Stumps Contributions</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
-            Total collected: <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--success-color)' }}>
-              ₹{stumpsEntries.reduce((sum, entry) => sum + Number(entry.amount), 0)}
-            </span>
-          </p>
         </div>
         {isAdmin && (
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
@@ -350,20 +395,20 @@ const StumpsContribution = () => {
           <form onSubmit={handleAddSubmit} className="flex" style={{ gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
               <label>Amount (₹)</label>
-              <input 
-                type="number" 
-                className="form-control" 
+              <input
+                type="number"
+                className="form-control"
                 value={formData.amount}
-                onChange={(e) => setFormData({...formData, amount: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                 required
               />
             </div>
 
             <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
               <label>Player</label>
-              <CustomSelect 
+              <CustomSelect
                 value={formData.playerId}
-                onChange={(val) => setFormData({...formData, playerId: val})}
+                onChange={(val) => setFormData({ ...formData, playerId: val })}
                 options={playerOptions}
                 placeholder="Search or add player..."
                 onAddNew={handleAddNewPlayer}
@@ -374,17 +419,17 @@ const StumpsContribution = () => {
               <label>Date</label>
               <DatePicker
                 value={formData.date}
-                onChange={(iso) => setFormData({...formData, date: iso})}
+                onChange={(iso) => setFormData({ ...formData, date: iso })}
               />
             </div>
 
             <div className="form-group" style={{ flex: '2', minWidth: '200px', marginBottom: 0 }}>
               <label>Description</label>
-              <input 
-                type="text" 
-                className="form-control" 
+              <input
+                type="text"
+                className="form-control"
                 value={formData.description}
-                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="e.g. Stumps maintenance"
               />
             </div>
@@ -396,7 +441,7 @@ const StumpsContribution = () => {
         </div>
       )}
 
-      <div className="glass-card mb-4" style={{ padding: '1rem 1.5rem' }}>
+      <div className="glass-card flex items-center justify-between mb-4" style={{ padding: '1rem 1.5rem' }}>
         <SearchInput
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -404,6 +449,11 @@ const StumpsContribution = () => {
           placeholder="Search players..."
           containerStyle={{ maxWidth: '400px' }}
         />
+        <p style={{ color: 'var(--text-secondary)' }}>
+          Total collected: <span style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--success-color)' }}>
+            ₹{stumpsEntries.reduce((sum, entry) => sum + Number(entry.amount), 0)}
+          </span>
+        </p>
       </div>
 
       <div className="glass-card">
@@ -411,41 +461,93 @@ const StumpsContribution = () => {
           <div className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>No contributions found.</div>
         ) : (
           groupedByDate.map((group) => (
-            <div key={group.date} style={{ marginBottom: '1rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+            <div
+              key={group.date}
+              id={`group-${group.date}`}
+              style={{
+                marginBottom: '1rem',
+                border: focusedDate === group.date ? '1px solid rgba(16, 185, 129, 0.55)' : undefined,
+                boxShadow: focusedDate === group.date ? '0 0 0 2px rgba(16, 185, 129, 0.2)' : undefined,
+                borderRadius: 'var(--radius-md)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <h3 style={{ margin: 0 }}>{format(new Date(group.date), 'dd MMM yyyy')}</h3>
-                <div style={{ fontWeight: 700, color: 'var(--success-color)' }}>Subtotal: ₹{group.subtotal}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--success-color)' }}>Subtotal: ₹{group.subtotal}</div>
+                  <button
+                    className="btn"
+                    onClick={() => handleDeleteGroup(group)}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      color: 'var(--danger-color)',
+                      padding: '0.35rem 0.75rem',
+                      borderRadius: '999px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem'
+                    }}
+                    title="Delete entire section"
+                    aria-label="Delete entire section"
+                  >
+                    <Trash2 size={14} />
+                    Delete Section
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.date)}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      color: 'var(--text-color)',
+                      padding: '0.35rem 0.7rem',
+                      borderRadius: '999px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer'
+                    }}
+                    aria-expanded={!collapsedGroups[group.date]}
+                    aria-label={collapsedGroups[group.date] ? 'Expand section' : 'Collapse section'}
+                    title={collapsedGroups[group.date] ? 'Expand section' : 'Collapse section'}
+                  >
+                    {collapsedGroups[group.date] ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+                  </button>
+                </div>
               </div>
 
-              <div className="table-container">
-                <table className="modern-table">
-                  <thead>
-                    <tr>
-                      <th style={{ width: '80px' }}>ID</th>
-                      <th>Player</th>
-                      <th className="text-right">Amount (₹)</th>
-                      <th style={{ width: '120px', textAlign: 'center' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.entries.map((entry, idx) => (
-                      <tr key={`${group.date}-${entry.id || idx}`}>
-                        <td style={{ color: 'var(--text-secondary)' }}>#{idx + 1}</td>
-                        <td style={{ fontWeight: 500 }}>{entry.playerName}</td>
-                        <td className="text-right" style={{ fontWeight: 600, color: 'var(--success-color)', fontSize: '1.1rem' }}>₹{entry.amount}</td>
-                        <td style={{ textAlign: 'center' }}>
-                          {isAdmin && (
-                            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-                              <button className="btn" onClick={() => handleEditOpen({ ...entry, date: entry.date })} style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)' }} title="Edit"><Edit2 size={16} /></button>
-                              <button className="btn" onClick={() => handleDeleteEntry(entry.id)} style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)' }} title="Delete"><Trash2 size={16} /></button>
-                            </div>
-                          )}
-                        </td>
+              {!collapsedGroups[group.date] && (
+                <div className="table-container">
+                  <table className="modern-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '80px' }}>ID</th>
+                        <th>Player</th>
+                        <th className="text-right">Amount (₹)</th>
+                        <th style={{ width: '120px', textAlign: 'center' }}>Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {group.entries.map((entry, idx) => (
+                        <tr key={`${group.date}-${entry.id || idx}`}>
+                          <td style={{ color: 'var(--text-secondary)' }}>#{idx + 1}</td>
+                          <td style={{ fontWeight: 500 }}>{entry.playerName}</td>
+                          <td className="text-right" style={{ fontWeight: 600, color: 'var(--success-color)', fontSize: '1.1rem' }}>₹{entry.amount}</td>
+                          <td style={{ textAlign: 'center' }}>
+                            {isAdmin && (
+                              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                                <button className="btn" onClick={() => handleEditOpen({ ...entry, date: entry.date })} style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)' }} title="Edit"><Edit2 size={16} /></button>
+                                <button className="btn" onClick={() => handleDeleteEntry(entry.id)} style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)' }} title="Delete"><Trash2 size={16} /></button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           ))
         )}

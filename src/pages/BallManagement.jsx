@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { Plus, Trash2, ArrowUpDown, Edit2, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
+import { useSearchParams } from 'react-router-dom';
 import CustomSelect from '../components/CustomSelect';
 import DatePicker from '../components/DatePicker';
 import Modal from '../components/Modal';
@@ -35,6 +36,8 @@ const BallManagement = () => {
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pasteJsonText, setPasteJsonText] = useState('');
   const [dropActive, setDropActive] = useState(false);
+  const [searchParams] = useSearchParams();
+  const focusedDate = searchParams.get('date') || '';
 
   const reasons = [
     { label: 'Lost on road', value: 'Lost on road' },
@@ -269,6 +272,17 @@ const BallManagement = () => {
 
   const playerOptions = players.map(p => ({ label: p.name, value: p.id }));
 
+  useEffect(() => {
+    if (!focusedDate) return;
+    const timer = setTimeout(() => {
+      const firstMatch = document.querySelector(`[data-ball-date='${focusedDate}']`);
+      if (firstMatch && typeof firstMatch.scrollIntoView === 'function') {
+        firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [focusedDate, processedBalls]);
+
   return (
     <div className="page-container" style={{ animation: 'fadeIn 0.2s ease' }}>
       <div className="flex justify-between items-center mb-6" style={{ flexWrap: 'wrap', gap: '1rem' }}>
@@ -489,8 +503,19 @@ const BallManagement = () => {
                 processedBalls.map((ball) => {
                   const player = players.find(p => p.id === ball.playerId);
                   const isRecovered = !!ball.recovered;
+                  const rowDateKey = format(new Date(ball.date), 'yyyy-MM-dd');
+                  const isFocusedDate = focusedDate === rowDateKey;
                   return (
-                    <tr key={ball.id} onClick={() => setViewingBall(ball)} style={{ cursor: 'pointer' }}>
+                    <tr
+                      key={ball.id}
+                      data-ball-date={rowDateKey}
+                      onClick={() => setViewingBall(ball)}
+                      style={{
+                        cursor: 'pointer',
+                        background: isFocusedDate ? 'rgba(16, 185, 129, 0.12)' : undefined,
+                        boxShadow: isFocusedDate ? 'inset 0 0 0 1px rgba(16, 185, 129, 0.45)' : undefined
+                      }}
+                    >
                       <td>{format(new Date(ball.date), 'dd MMM yyyy')}</td>
                       <td>
                         <span className={`badge ${ball.type === 'ADDED' ? 'badge-success' : 'badge-danger'}`}>

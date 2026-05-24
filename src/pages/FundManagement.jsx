@@ -1,17 +1,17 @@
 import { useState, useMemo } from 'react';
-import { useStore, showPrompt, showAlert } from '../store/useStore';
-import { Plus, Trash2, ArrowUpDown, Edit2 } from 'lucide-react';
+import { useStore, showPrompt, showAlert, showConfirm } from '../store/useStore';
+import { Plus, Trash2, Edit2, ArrowUpDown } from 'lucide-react';
 import { format } from 'date-fns';
 import CustomSelect from '../components/CustomSelect';
 import Modal from '../components/Modal';
 import DatePicker from '../components/DatePicker';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import SearchInput from '../components/SearchInput';
 import { parseImportedFile, parseJsonImportedFile } from '../utils/importRecords';
 
 const transactionTypeOptions = [
   { label: 'Purchase', value: 'PURCHASE' },
-  { label: 'Recovery', value: 'RECOVERY' },
+  { label: 'Collect Fund', value: 'RECOVERY' },
 ];
 
 const categoryOptions = [
@@ -21,7 +21,7 @@ const categoryOptions = [
   { label: 'Other', value: 'Other' },
 ];
 
-const getTransactionLabel = (type) => (type === 'RECOVERY' ? 'Recovery' : 'Purchase');
+const getTransactionLabel = (type) => (type === 'RECOVERY' ? 'Collect Fund' : 'Purchase');
 
 const getTransactionStyle = (type) => ({
   display: 'inline-flex',
@@ -34,12 +34,71 @@ const getTransactionStyle = (type) => ({
   background: type === 'RECOVERY' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)',
 });
 
+const getCategoryLabel = (category) => {
+  switch (category) {
+    case 'Balls':
+      return 'Ball';
+    case 'Bat':
+      return 'Bat';
+    case 'Stumps':
+      return 'Stump';
+    default:
+      return category || 'Other';
+  }
+};
+
+const getReasonLabel = (entry) => {
+  const categoryLabel = getCategoryLabel(entry.category);
+  return entry.transactionType === 'RECOVERY'
+    ? `${categoryLabel} Contribution`
+    : `${categoryLabel} Purchase`;
+};
+
+const getContributionRoute = (category) => {
+  if (category === 'Balls') return '/balls-contribution';
+  if (category === 'Bat') return '/bats-contribution';
+  if (category === 'Stumps') return '/stumps-contribution';
+  return null;
+};
+
+const getPurchaseRoute = (category) => {
+  if (category === 'Balls') return '/balls';
+  if (category === 'Bat') return '/bats-contribution';
+  if (category === 'Stumps') return '/stumps-contribution';
+  return null;
+};
+
+const getSourceLabel = (source) => {
+  if (source === 'fundTransactions') return 'Fund Ledger';
+  if (source === 'funds') return 'Contributions';
+  return source || 'Unknown';
+};
+
+const getOriginLabel = (record) => {
+  if (record.source === 'fundTransactions') {
+    return 'Fund Management (manual/import)';
+  }
+
+  if (record.source === 'funds') {
+    if (record.category === 'Balls') return 'Balls Contribution page';
+    if (record.category === 'Bat') return 'Bats Contribution page';
+    if (record.category === 'Stumps') return 'Stumps Contribution page';
+    return 'Contributions (Other/legacy)';
+  }
+
+  return 'Unknown origin';
+};
+
 const FundManagement = () => {
+  const navigate = useNavigate();
   const {
+    funds,
     fundTransactions,
     addFundTransaction,
     updateFundTransaction,
+    updateFund,
     removeFundTransaction,
+    removeFund,
     players,
     isAdmin,
     addPlayer,
@@ -53,6 +112,7 @@ const FundManagement = () => {
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pasteJsonText, setPasteJsonText] = useState('');
   const [dropActive, setDropActive] = useState(false);
+  const [summaryTrace, setSummaryTrace] = useState(null);
 
   const [formData, setFormData] = useState({
     amount: '',
@@ -66,6 +126,7 @@ const FundManagement = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterYear, setFilterYear] = useState('ALL');
   const [sortConfig, setSortConfig] = useState({ key: 'date', direction: 'desc' });
+  const [summarySortConfig, setSummarySortConfig] = useState({ key: 'date', direction: 'desc' });
 
   const handleAddNewPlayer = async (name) => {
     let playerName = name;
@@ -209,10 +270,30 @@ const FundManagement = () => {
     setShowPasteModal(false);
   };
 
+  const mergedLedgerEntries = useMemo(() => {
+    const normalizedTransactions = fundTransactions.map((entry) => ({
+      ...entry,
+      transactionType: entry.transactionType || 'PURCHASE',
+      amount: Number(entry.amount) || 0,
+      source: 'fundTransactions',
+    }));
+
+    const normalizedFunds = funds
+      .filter((entry) => entry?.date && Number(entry.amount))
+      .map((entry) => ({
+        ...entry,
+        transactionType: entry.type === 'INCOME' ? 'RECOVERY' : 'PURCHASE',
+        amount: Number(entry.amount) || 0,
+        source: 'funds',
+      }));
+
+    return [...normalizedTransactions, ...normalizedFunds];
+  }, [fundTransactions, funds]);
+
   const availableYears = useMemo(() => {
-    const years = fundTransactions.map((entry) => new Date(entry.date).getFullYear());
+    const years = mergedLedgerEntries.map((entry) => new Date(entry.date).getFullYear());
     return [...new Set(years)].sort((a, b) => b - a);
-  }, [fundTransactions]);
+  }, [mergedLedgerEntries]);
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
@@ -240,10 +321,17 @@ const FundManagement = () => {
     if (!editingFund.amount || !editingFund.category || !editingFund.date) return;
     if (editingFund.transactionType === 'RECOVERY' && !editingFund.playerId) return;
 
-    updateFundTransaction(editingFund.id, {
-      ...editingFund,
-      amount: Number(editingFund.amount),
-    });
+    if (editingFund._isFund) {
+      updateFund(editingFund.id, {
+        ...editingFund,
+        amount: Number(editingFund.amount),
+      });
+    } else {
+      updateFundTransaction(editingFund.id, {
+        ...editingFund,
+        amount: Number(editingFund.amount),
+      });
+    }
 
     setEditingFund(null);
   };
@@ -256,8 +344,16 @@ const FundManagement = () => {
     setSortConfig({ key, direction });
   };
 
+  const handleSummarySort = (key) => {
+    let direction = 'asc';
+    if (summarySortConfig.key === key && summarySortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSummarySortConfig({ key, direction });
+  };
+
   const processedTransactions = useMemo(() => {
-    let result = [...fundTransactions];
+    let result = [...mergedLedgerEntries];
 
     if (filterYear !== 'ALL') {
       result = result.filter((entry) => new Date(entry.date).getFullYear() === parseInt(filterYear));
@@ -298,7 +394,108 @@ const FundManagement = () => {
     });
 
     return result;
-  }, [fundTransactions, players, filterYear, searchQuery, sortConfig]);
+  }, [mergedLedgerEntries, players, filterYear, searchQuery, sortConfig]);
+
+  const dateSubtotals = useMemo(() => {
+    const grouped = new Map();
+
+    processedTransactions.forEach((entry) => {
+      const dateKey = format(new Date(entry.date), 'yyyy-MM-dd');
+      const reason = getReasonLabel(entry);
+      const groupKey = `${dateKey}::${reason}`;
+      const amount = Number(entry.amount) || 0;
+
+      const current = grouped.get(groupKey);
+      if (current) {
+        current.amount += amount;
+        current.entries += 1;
+        current.records.push({
+          id: entry.id,
+          source: entry.source,
+          date: entry.date,
+          amount,
+          playerId: entry.playerId,
+          playerName: players.find((p) => p.id === entry.playerId)?.name || 'Unknown',
+          description: entry.description || '',
+          category: entry.category,
+          transactionType: entry.transactionType,
+        });
+        return;
+      }
+
+      grouped.set(groupKey, {
+        dateKey,
+        reason,
+        category: entry.category,
+        transactionType: entry.transactionType,
+        entries: 1,
+        amount,
+        sortTime: new Date(entry.date).getTime(),
+        records: [
+          {
+            id: entry.id,
+            source: entry.source,
+            date: entry.date,
+            amount,
+            playerId: entry.playerId,
+            playerName: players.find((p) => p.id === entry.playerId)?.name || 'Unknown',
+            description: entry.description || '',
+            category: entry.category,
+            transactionType: entry.transactionType,
+          }
+        ],
+      });
+    });
+
+    return [...grouped.values()]
+      .sort((a, b) => {
+        if (summarySortConfig.key === 'date') {
+          return summarySortConfig.direction === 'asc'
+            ? new Date(a.dateKey).getTime() - new Date(b.dateKey).getTime()
+            : new Date(b.dateKey).getTime() - new Date(a.dateKey).getTime();
+        }
+
+        if (summarySortConfig.key === 'reason') {
+          return summarySortConfig.direction === 'asc'
+            ? a.reason.localeCompare(b.reason)
+            : b.reason.localeCompare(a.reason);
+        }
+
+        if (summarySortConfig.key === 'amount') {
+          return summarySortConfig.direction === 'asc'
+            ? a.amount - b.amount
+            : b.amount - a.amount;
+        }
+
+        if (summarySortConfig.key === 'category') {
+          const aCategory = getCategoryLabel(a.category);
+          const bCategory = getCategoryLabel(b.category);
+          return summarySortConfig.direction === 'asc'
+            ? aCategory.localeCompare(bCategory)
+            : bCategory.localeCompare(aCategory);
+        }
+
+        if (summarySortConfig.key === 'type') {
+          const aType = getTransactionLabel(a.transactionType);
+          const bType = getTransactionLabel(b.transactionType);
+          return summarySortConfig.direction === 'asc'
+            ? aType.localeCompare(bType)
+            : bType.localeCompare(aType);
+        }
+
+        if (summarySortConfig.key === 'entries') {
+          return summarySortConfig.direction === 'asc'
+            ? a.entries - b.entries
+            : b.entries - a.entries;
+        }
+
+        return b.sortTime - a.sortTime;
+      })
+      .map((row, index) => ({
+        ...row,
+        id: index + 1,
+      }));
+  }, [processedTransactions, summarySortConfig, players]);
 
   const playerOptions = players.map((p) => ({ label: p.name, value: p.id }));
 
@@ -317,10 +514,10 @@ const FundManagement = () => {
                 📥 Import Records
               </button>
               {showImportMenu && (
-                <div style={{ position: 'absolute', right: 0, marginTop: '0.5rem', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', zIndex: 9999, boxShadow: '0 8px 24px rgba(0,0,0,0.6)', minWidth: '200px', color: 'var(--text-color)' }}>
+                <div className="import-dropdown" style={{ position: 'absolute', right: 0, marginTop: '0.5rem', zIndex: 9999 }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <button className="btn" onClick={handleSelectFromLocal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Select from Local</button>
-                    <button className="btn" onClick={handleOpenPasteModal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Adding here (Paste JSON)</button>
+                    <button className="btn import-option" onClick={handleSelectFromLocal}>Select from Local</button>
+                    <button className="btn import-option" onClick={handleOpenPasteModal}>Adding here (Paste JSON)</button>
                   </div>
                 </div>
               )}
@@ -529,79 +726,121 @@ const FundManagement = () => {
           <table className="modern-table">
             <thead>
               <tr>
-                <th onClick={() => handleSort('date')} style={{ cursor: 'pointer' }}>
-                  Date <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'date' ? 1 : 0.3 }} />
+                <th style={{ width: '80px' }}>Id</th>
+                <th onClick={() => handleSummarySort('date')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    Date
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'date' ? 1 : 0.3 }} />
+                  </div>
                 </th>
-                <th onClick={() => handleSort('category')} style={{ cursor: 'pointer' }}>
-                  Category <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'category' ? 1 : 0.3 }} />
+                <th onClick={() => handleSummarySort('reason')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    Reason
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'reason' ? 1 : 0.3 }} />
+                  </div>
                 </th>
-                <th onClick={() => handleSort('player')} style={{ cursor: 'pointer' }}>
-                  Player <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'player' ? 1 : 0.3 }} />
+                <th onClick={() => handleSummarySort('category')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    Category
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'category' ? 1 : 0.3 }} />
+                  </div>
                 </th>
-                <th>Description</th>
-                <th className="text-right" onClick={() => handleSort('amount')} style={{ cursor: 'pointer' }}>
-                  Amount (₹) <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'amount' ? 1 : 0.3 }} />
+                <th onClick={() => handleSummarySort('type')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    Type
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'type' ? 1 : 0.3 }} />
+                  </div>
                 </th>
-                <th className="text-center">Action</th>
+                <th className="text-right" onClick={() => handleSummarySort('entries')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end' }}>
+                    Contributors
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'entries' ? 1 : 0.3 }} />
+                  </div>
+                </th>
+                <th className="text-right" onClick={() => handleSummarySort('amount')} style={{ cursor: 'pointer' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', justifyContent: 'flex-end' }}>
+                    Amount
+                    <ArrowUpDown size={14} style={{ opacity: summarySortConfig.key === 'amount' ? 1 : 0.3 }} />
+                  </div>
+                </th>
+                <th style={{ width: '120px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {processedTransactions.length === 0 ? (
+              {dateSubtotals.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
+                  <td colSpan={8} className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
                     No fund records found.
                   </td>
                 </tr>
               ) : (
-                processedTransactions.map((fund) => {
-                  const player = players.find((p) => p.id === fund.playerId);
+                dateSubtotals.map((row) => {
+                  const contributionRoute = row.transactionType === 'RECOVERY'
+                    ? getContributionRoute(row.category)
+                    : null;
+                  const purchaseRoute = row.transactionType === 'PURCHASE'
+                    ? getPurchaseRoute(row.category)
+                    : null;
+                  const targetRoute = contributionRoute || purchaseRoute;
+
                   return (
-                    <tr
-                      key={fund.id}
-                      onClick={() => setViewingFund(fund)}
-                      style={{ cursor: 'pointer' }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                    >
-                      <td>{format(new Date(fund.date), 'dd MMM yyyy')}</td>
-                      <td style={{ fontSize: '0.9rem', fontWeight: 500 }}>
-                        <div style={{ display: 'flex', flexDirection: 'row', gap: '0.25rem' }}>
-                          <span>{fund.category || 'Other'}</span>
-                          <span style={getTransactionStyle(fund.transactionType)}>{getTransactionLabel(fund.transactionType)}</span>
-                        </div>
-                      </td>
-                      <td>{player ? player.name : 'Unknown'}</td>
-                      <td style={{ maxWidth: '150px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {fund.description || '-'}
-                      </td>
-                      <td className={`text-right ${fund.transactionType === 'RECOVERY' ? 'text-success' : 'text-danger'}`} style={{ fontWeight: 600 }}>
-                        {fund.transactionType === 'RECOVERY' ? '+' : '-'} {fund.amount}
-                      </td>
-                      <td className="text-center" onClick={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
-                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-                          {isAdmin && (
-                            <>
-                              <button
-                                onClick={() => setEditingFund(fund)}
-                                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
-                                title="Edit"
-                              >
-                                <Edit2 size={18} className="hover:text-primary" />
-                              </button>
-                              <button
-                                onClick={() => removeFundTransaction(fund.id)}
-                                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
-                                title="Delete"
-                              >
-                                <Trash2 size={18} className="hover:text-danger" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                  <tr
+                    key={`${row.dateKey}-${row.reason}`}
+                    onClick={() => {
+                      if (targetRoute) {
+                        navigate(`${targetRoute}?date=${row.dateKey}`);
+                        return;
+                      }
+                      setSummaryTrace(row);
+                    }}
+                    style={{ cursor: 'pointer' }}
+                    title={targetRoute ? 'Open related page for this row' : 'View source details for this row'}
+                  >
+                    <td style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>#{row.id}</td>
+                    <td>{format(new Date(row.dateKey), 'dd MMM yyyy')}</td>
+                    <td style={{ fontWeight: 600 }}>{row.reason}</td>
+                    <td>{getCategoryLabel(row.category)}</td>
+                    <td>
+                      <span style={getTransactionStyle(row.transactionType)}>{getTransactionLabel(row.transactionType)}</span>
+                    </td>
+                    <td className="text-right" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{row.entries}</td>
+                    <td className="text-right" style={{ fontWeight: 700, color: 'var(--primary-color)' }}>₹{row.amount}</td>
+                    <td style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSummaryTrace(row); }}
+                        title="View / Edit records"
+                        className="btn"
+                        style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)', padding: '0.25rem 0.5rem', fontSize: '0.85rem' }}
+                      >
+                        <Edit2 size={14} />
+                      </button>
+                      <button
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const ok = await showConfirm(`Delete all ${row.entries} record(s) for ${row.reason} on ${format(new Date(row.dateKey), 'dd MMM yyyy')}? This cannot be undone.`);
+                          if (!ok) return;
+                          let deleted = 0;
+                          for (const r of row.records || []) {
+                            if (r.source === 'fundTransactions') {
+                              removeFundTransaction(r.id);
+                              deleted++;
+                            } else if (r.source === 'funds') {
+                              removeFund(r.id);
+                              deleted++;
+                            }
+                          }
+                          setSummaryTrace(null);
+                          showAlert(`Deleted ${deleted} record(s)`);
+                        }}
+                        title="Delete all source records"
+                        className="btn"
+                        style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)', padding: '0.25rem 0.5rem', fontSize: '0.85rem' }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                )})
               )}
             </tbody>
           </table>
@@ -707,6 +946,120 @@ const FundManagement = () => {
             <div style={{ marginTop: '1rem', background: 'rgba(0,0,0,0.1)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>Description / Notes</p>
               <p style={{ lineHeight: 1.5 }}>{viewingFund.description || 'No description provided.'}</p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!summaryTrace} onClose={() => setSummaryTrace(null)} title="Summary Trace Details">
+        {summaryTrace && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.75rem' }}>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Date</p>
+                <p style={{ fontWeight: 600 }}>{format(new Date(summaryTrace.dateKey), 'dd MMM yyyy')}</p>
+              </div>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Category</p>
+                <p style={{ fontWeight: 600 }}>{getCategoryLabel(summaryTrace.category)}</p>
+              </div>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Type</p>
+                <p style={{ fontWeight: 600 }}>{getTransactionLabel(summaryTrace.transactionType)}</p>
+              </div>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Subtotal</p>
+                <p style={{ fontWeight: 700, color: 'var(--primary-color)' }}>₹{summaryTrace.amount}</p>
+              </div>
+            </div>
+
+            <div className="table-container" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+              <table className="modern-table">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Origin</th>
+                    <th>Record ID</th>
+                    <th>Date</th>
+                    <th>Player</th>
+                    <th>Description</th>
+                    <th className="text-right">Amount</th>
+                    <th style={{ width: '160px' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summaryTrace.records?.length ? (
+                    summaryTrace.records.map((record, idx) => (
+                      <tr key={`${record.id || 'row'}-${idx}`}>
+                        <td>{getSourceLabel(record.source)}</td>
+                        <td>{getOriginLabel(record)}</td>
+                        <td style={{ color: 'var(--text-secondary)' }}>{record.id || '-'}</td>
+                        <td>{record.date ? format(new Date(record.date), 'dd MMM yyyy') : '-'}</td>
+                        <td>{record.playerName || '-'}</td>
+                        <td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.35 }}>{record.description || '-'}</td>
+                        <td className="text-right" style={{ fontWeight: 600 }}>₹{record.amount}</td>
+                        <td style={{ display: 'flex', gap: '0.45rem', justifyContent: 'flex-end' }}>
+                          {(() => {
+                            const contributionRoute = record.transactionType === 'RECOVERY' ? getContributionRoute(record.category) : null;
+                            const purchaseRoute = record.transactionType === 'PURCHASE' ? getPurchaseRoute(record.category) : null;
+                            const route = contributionRoute || purchaseRoute;
+                            return (
+                              <>
+                                {route && (
+                                  <button
+                                    className="btn"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      navigate(`${route}?date=${format(new Date(record.date), 'yyyy-MM-dd')}`);
+                                      setSummaryTrace(null);
+                                    }}
+                                    title="Open related page"
+                                    style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)', padding: '0.25rem 0.5rem' }}
+                                  >
+                                    Open
+                                  </button>
+                                )}
+                                <button
+                                  className="btn"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingFund({ ...record, _isFund: record.source === 'funds', playerId: record.playerId || '' });
+                                    setSummaryTrace(null);
+                                  }}
+                                  title="Edit record"
+                                  style={{ background: 'transparent', border: 'none', color: 'var(--primary-color)', padding: '0.25rem 0.5rem' }}
+                                >
+                                  <Edit2 size={14} />
+                                </button>
+                                <button
+                                  className="btn"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const ok = await showConfirm(`Delete record ${record.id || ''}? This cannot be undone.`);
+                                    if (!ok) return;
+                                    if (record.source === 'fundTransactions') removeFundTransaction(record.id);
+                                    else if (record.source === 'funds') removeFund(record.id);
+                                    setSummaryTrace(null);
+                                    showAlert('Record deleted');
+                                  }}
+                                  title="Delete record"
+                                  style={{ background: 'transparent', border: 'none', color: 'var(--danger-color)', padding: '0.25rem 0.5rem' }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </>
+                            );
+                          })()}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={7} className="text-center" style={{ color: 'var(--text-secondary)' }}>No source records found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
