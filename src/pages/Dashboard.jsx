@@ -159,6 +159,12 @@ const Dashboard = () => {
       .reduce((sum, b) => sum + Number(b.quantity), 0);
   }, [balls]);
 
+  const totalLostBallCost = useMemo(() => totalBallsLost * 70, [totalBallsLost]);
+
+  const remainingRecoveryBalls = useMemo(() => {
+    return Math.max(totalBallsLost - ballsRecoveredCount, 0);
+  }, [totalBallsLost, ballsRecoveredCount]);
+
   const ballRecoveryMoney = useMemo(() => {
     const contributionRecovery = (funds || [])
       .filter(f => {
@@ -177,6 +183,10 @@ const Dashboard = () => {
     return contributionRecovery + ledgerRecovery;
   }, [funds, fundTransactions]);
 
+  const remainingRecoveryAmount = useMemo(() => {
+    return Math.max(totalLostBallCost - ballRecoveryMoney, 0);
+  }, [totalLostBallCost, ballRecoveryMoney]);
+
   // React slider ref and smooth scroll handler
   const sliderRef = useRef(null);
 
@@ -194,7 +204,6 @@ const Dashboard = () => {
   const upcomingMatchesCount = useMemo(() => matches.filter(m => m.status === 'upcoming').length, [matches]);
   const completedMatchesCount = useMemo(() => matches.filter(m => m.status === 'completed').length, [matches]);
   const activeMembersCount = useMemo(() => (players || []).length, [players]);
-  const totalLostBallCost = useMemo(() => totalBallsLost * 70, [totalBallsLost]);
 
   const hasCarriedForward = useMemo(() => {
     return [...funds, ...(fundTransactions || [])].some(t => {
@@ -407,7 +416,29 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* 10. Balls Recovered */}
+            {/* 10. Remaining Recovery Balls */}
+            <div className="glass-card stat-card danger" style={{ cursor: 'pointer' }} onClick={() => navigate('/balls')}>
+              <div className="stat-icon">
+                <ArrowDownRight size={24} />
+              </div>
+              <div className="stat-info">
+                <p className="stat-label">Remaining Recovery Balls</p>
+                <h3 className="stat-value">{remainingRecoveryBalls}</h3>
+              </div>
+            </div>
+
+            {/* 11. Remaining Recovery Amount */}
+            <div className="glass-card stat-card warning" style={{ cursor: 'pointer' }} onClick={() => navigate('/funds')}>
+              <div className="stat-icon">
+                <IndianRupee size={24} />
+              </div>
+              <div className="stat-info">
+                <p className="stat-label">Remaining Recovery Amount</p>
+                <h3 className="stat-value">₹{remainingRecoveryAmount}</h3>
+              </div>
+            </div>
+
+            {/* 12. Balls Recovered */}
             <div className="glass-card stat-card success" style={{ cursor: 'pointer' }} onClick={() => navigate('/balls')}>
               <div className="stat-icon">
                 <ArrowUpRight size={24} />
@@ -420,7 +451,7 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* 11. Active Members */}
+            {/* 13. Active Members */}
             <div className="glass-card stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/players')}>
               <div className="stat-icon" style={{ color: '#8b5cf6' }}>
                 <Users size={24} />
@@ -431,7 +462,7 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* 12. Upcoming Matches */}
+            {/* 14. Upcoming Matches */}
             <div className="glass-card stat-card warning" style={{ cursor: 'pointer' }} onClick={() => navigate('/matches')}>
               <div className="stat-icon" style={{ color: '#f59e0b' }}>
                 <Calendar size={24} />
@@ -442,7 +473,7 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* 13. Completed Matches */}
+            {/* 15. Completed Matches */}
             <div className="glass-card stat-card success" style={{ cursor: 'pointer' }} onClick={() => navigate('/matches')}>
               <div className="stat-icon" style={{ color: '#10b981' }}>
                 <Trophy size={24} />
@@ -453,7 +484,7 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* 14. Ball Loss Value */}
+            {/* 16. Ball Loss Value */}
             <div className="glass-card stat-card danger" style={{ cursor: 'pointer' }} onClick={() => navigate('/balls')}>
               <div className="stat-icon" style={{ color: '#ef4444' }}>
                 <IndianRupee size={24} />
