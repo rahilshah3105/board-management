@@ -414,7 +414,7 @@ const BallsContribution = () => {
                                                             Player <ArrowUpDown size={14} style={{ opacity: sortConfig.key === 'player' ? 1 : 0.3 }} />
                                                         </div>
                                                     </th>
-                                                    <th>Description</th>
+                                                    {/* <th>Description</th> */}
                                                     <th className="text-right" style={{ cursor: 'pointer' }} onClick={() => handleSort('amount')}>
                                                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end' }}>
                                                             Amount (₹) <ArrowUpDown size={14} style={{ opacity: sortConfig.key === 'amount' ? 1 : 0.3 }} />
@@ -435,7 +435,7 @@ const BallsContribution = () => {
                                                         <tr key={`${group.date}-${entry.id || idx}`}>
                                                             <td style={{ color: 'var(--text-secondary)' }}>#{idx + 1}</td>
                                                             <td style={{ fontWeight: 500 }}>{entry.playerName}</td>
-                                                            <td style={{ maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.description || '-'}</td>
+                                                            {/* <td style={{ maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.description || '-'}</td> */}
                                                             <td className="text-right" style={{ fontWeight: 600, color: 'var(--success-color)', fontSize: '1.1rem' }}>₹{entry.amount}</td>
                                                             <td style={{ textAlign: 'center' }}>
                                                                 {isAdmin && (
