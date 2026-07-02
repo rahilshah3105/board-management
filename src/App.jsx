@@ -17,6 +17,7 @@ import BatsContribution from './pages/BatsContribution';
 import Rules from './pages/Rules';
 import Gallery from './pages/Gallery';
 import CustomDialog from './components/CustomDialog';
+import NotFound from './pages/NotFound';
 
 function App() {
   const { theme, initFirebaseSync } = useStore();
@@ -48,6 +49,7 @@ function App() {
             <Route path="login" element={<Login />} />
             <Route path="rules" element={<Rules />} />
             <Route path="gallery" element={<Gallery />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
       </BrowserRouter>
