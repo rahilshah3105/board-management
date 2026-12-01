@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Mint × Bootstrap compatibility layer
+   For Bootstrap-based Mint apps (TextMint, InstaMint, NewsPulse, Chintamani).
+   Scoped to .mint-app so unrelated pages are untouched.
+   Import AFTER bootstrap and AFTER mint.css.
+   ========================================================================== */
+
+.mint-app {
+  background: var(--mint-bg);
+  color: var(--mint-text);
+}
+
+.mint-app .bg-light,
+.mint-app .bg-white {
+  background-color: var(--mint-bg-card) !important;
+}
+
+.mint-app .bg-dark,
+.mint-app .bg-black {
+  background-color: var(--mint-bg) !important;
+}
+
+.mint-app .text-dark,
+.mint-app .text-body,
+.mint-app .text-black {
+  color: var(--mint-text) !important;
+}
+
+.mint-app .text-muted,
+.mint-app .text-secondary {
+  color: var(--mint-text-secondary) !important;
+}
+
+.mint-app .border,
+.mint-app .border-top,
+.mint-app .border-bottom,
+.mint-app .border-start,
+.mint-app .border-end {
+  border-color: var(--mint-border) !important;
+}
+
+.mint-app .card,
+.mint-app .modal-content,
+.mint-app .dropdown-menu,
+.mint-app .list-group-item,
+.mint-app .accordion-item,
+.mint-app .offcanvas {
+  background-color: var(--mint-bg-card);
+  color: var(--mint-text);
+  border-color: var(--mint-border);
+}
+
+.mint-app .card {
+  border-radius: var(--mint-radius-lg);
+}
+
+.mint-app .card-header,
+.mint-app .card-footer,
+.mint-app .modal-header,
+.mint-app .modal-footer {
+  background-color: var(--mint-bg-soft);
+  border-color: var(--mint-border);
+  color: var(--mint-text);
+}
+
+.mint-app .navbar {
+  background-color: var(--mint-glass) !important;
+  border-bottom: 1px solid var(--mint-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.mint-app .navbar-brand,
+.mint-app .nav-link,
+.mint-app .dropdown-item {
+  color: var(--mint-text-secondary);
+}
+
+.mint-app .nav-link:hover,
+.mint-app .dropdown-item:hover {
+  color: var(--mint-text);
+  background-color: var(--mint-bg-soft);
+}
+
+.mint-app .nav-link.active,
+.mint-app .nav-tabs .nav-link.active {
+  color: var(--mint-accent);
+  background-color: var(--mint-accent-soft);
+  border-color: transparent;
+}
+
+.mint-app .nav-tabs {
+  border-bottom-color: var(--mint-border);
+}
+
+.mint-app .nav-tabs .nav-link {
+  border: 0;
+  border-radius: var(--mint-radius-sm);
+}
+
+.mint-app .btn-primary {
+  background: linear-gradient(135deg, var(--mint-accent), var(--mint-accent-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(59, 130, 246, 0.22);
+}
+
+.mint-app .btn-primary:hover,
+.mint-app .btn-primary:focus {
+  background: linear-gradient(135deg, var(--mint-accent-hover), var(--mint-accent-2));
+  border-color: transparent;
+  color: #fff;
+}
+
+.mint-app .btn-outline-primary {
+  color: var(--mint-accent);
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.mint-app .btn-outline-primary:hover {
+  background: var(--mint-accent);
+  border-color: var(--mint-accent);
+  color: #fff;
+}
+
+.mint-app .btn-secondary,
+.mint-app .btn-light,
+.mint-app .btn-outline-secondary {
+  background: var(--mint-bg-soft);
+  border-color: var(--mint-border);
+  color: var(--mint-text);
+}
+
+.mint-app .btn-secondary:hover,
+.mint-app .btn-light:hover,
+.mint-app .btn-outline-secondary:hover {
+  background: var(--mint-bg-hover);
+  border-color: var(--mint-border-strong);
+  color: var(--mint-text);
+}
+
+.mint-app .btn-link {
+  color: var(--mint-accent);
+}
+
+.mint-app .form-control,
+.mint-app .form-select,
+.mint-app .input-group-text {
+  background-color: var(--mint-bg-soft);
+  border-color: var(--mint-border);
+  color: var(--mint-text);
+}
+
+.mint-app .form-control::placeholder {
+  color: var(--mint-text-muted);
+}
+
+.mint-app .form-control:focus,
+.mint-app .form-select:focus {
+  background-color: var(--mint-bg-card);
+  border-color: var(--mint-accent);
+  color: var(--mint-text);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+}
+
+.mint-app .table {
+  color: var(--mint-text);
+  border-color: var(--mint-border);
+}
+
+.mint-app .table > :not(caption) > * > * {
+  background-color: transparent;
+  border-bottom-color: var(--mint-border);
+  color: var(--mint-text-secondary);
+}
+
+.mint-app .table thead th {
+  color: var(--mint-text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.mint-app .alert-success {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: var(--mint-success);
+}
+
+.mint-app .alert-danger {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: var(--mint-error);
+}
+
+.mint-app .alert-warning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: var(--mint-warning);
+}
+
+.mint-app .badge.bg-primary {
+  background-color: var(--mint-accent) !important;
+}
+
+.mint-app .badge.bg-secondary {
+  background-color: var(--mint-bg-hover) !important;
+  color: var(--mint-text-secondary) !important;
+}
+
+.mint-app .dropdown-menu {
+  box-shadow: var(--mint-shadow-sm);
+}
+
+.mint-app .dropdown-item.active,
+.mint-app .dropdown-item:active {
+  background-color: var(--mint-accent-soft);
+  color: var(--mint-accent);
+}
+
+.mint-app .modal-backdrop.show {
+  opacity: 0.6;
+}
+
+.mint-app .pagination .page-link {
+  background: var(--mint-bg-card);
+  border-color: var(--mint-border);
+  color: var(--mint-text-secondary);
+}
+
+.mint-app .pagination .page-item.active .page-link {
+  background: var(--mint-accent);
+  border-color: var(--mint-accent);
+  color: #fff;
+}
+
+.mint-app .progress {
+  background-color: var(--mint-bg-soft);
+}
+
+.mint-app .progress-bar {
+  background: linear-gradient(90deg, var(--mint-accent), var(--mint-accent-2));
+}
+
+.mint-app .spinner-border,
+.mint-app .spinner-grow {
+  color: var(--mint-accent);
+}
+
+.mint-app hr {
+  border-color: var(--mint-border);
+  opacity: 1;
+}
+
+.mint-app .shadow,
+.mint-app .shadow-sm,
+.mint-app .shadow-lg {
+  box-shadow: var(--mint-shadow-sm) !important;
+}

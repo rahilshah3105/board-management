@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Upload, Trash2, X, Check } from 'lucide-react';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy } from 'firebase/firestore';
-import { db } from '../firebase';
+import axios from 'axios';
+import { saveItemToDB, deleteItemFromDB, fetchCollection } from '../services/db';
 import '../pages/Gallery.css';
 import Modal from '../components/Modal';
 
@@ -15,7 +15,6 @@ const Gallery = () => {
 
   const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-  // Load images from Firestore (no CORS issues)
   useEffect(() => {
     loadImages();
   }, []);
@@ -23,16 +22,8 @@ const Gallery = () => {
   const loadImages = async () => {
     try {
       setLoading(true);
-      const galleryRef = collection(db, 'gallery');
-      const q = query(galleryRef, orderBy('uploadedAt', 'desc'));
-      const snapshot = await getDocs(q);
-      
-      const imageList = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      
-      setImages(imageList);
+      const data = await fetchCollection('gallery');
+      setImages(data || []);
     } catch (err) {
       console.error('Error loading images:', err);
       setError('Failed to load gallery images');
@@ -64,7 +55,7 @@ const Gallery = () => {
     try {
       setUploading(true);
       setError('');
-      // Read file as data URL and save to Firestore (dev fallback)
+      // Read file as data URL
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
@@ -72,21 +63,19 @@ const Gallery = () => {
         reader.readAsDataURL(file);
       });
 
-      const galleryRef = collection(db, 'gallery');
-      await addDoc(galleryRef, {
+      const newImage = {
+        id: crypto.randomUUID(),
         name: file.name,
         dataUrl: dataUrl,
-        uploadedAt: new Date(),
+        uploadedAt: new Date().toISOString(),
         fileSize: file.size,
         fileType: file.type
-      });
+      };
+
+      await saveItemToDB('gallery', newImage);
       
       setSuccess('Image uploaded successfully!');
-      
-      // Reload gallery
       await loadImages();
-      
-      // Clear success message after 2 seconds
       setTimeout(() => setSuccess(''), 2000);
     } catch (err) {
       console.error('Upload error:', err);
@@ -97,17 +86,14 @@ const Gallery = () => {
   };
 
   const deleteImage = async (image) => {
-    // Open custom confirm modal instead of browser confirm
     setConfirmDelete({ open: true, image });
   };
 
   const performDelete = async (image) => {
     try {
-      await deleteDoc(doc(db, 'gallery', image.id));
+      await deleteItemFromDB('gallery', image.id);
       setSuccess('Image deleted successfully!');
-      // close confirm modal
       setConfirmDelete({ open: false, image: null });
-      // if this image was open in preview, close it
       if (selectedImage && selectedImage.id === image.id) setSelectedImage(null);
       await loadImages();
       setTimeout(() => setSuccess(''), 2000);
@@ -117,6 +103,7 @@ const Gallery = () => {
       setConfirmDelete({ open: false, image: null });
     }
   };
+
 
   const [confirmDelete, setConfirmDelete] = useState({ open: false, image: null });
 

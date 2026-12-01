@@ -6,8 +6,10 @@ const UpdatabelTable = () => {
     const [column, setColumn] = useState([]);
     const [data, setData] = useState([]);
 
+    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
     useEffect(() => {
-        axios.get('http://localhost:3030/players')
+        axios.get(`${API_URL}/players`)
             .then(res => {
                 if (res.data.length > 0) {
                     setColumn(Object.keys(res.data[0]));
@@ -20,7 +22,7 @@ const UpdatabelTable = () => {
     function handleDelete(id) {
         const conf = window.confirm("Do you want to delete the data?");
         if (conf) {
-            axios.delete(`http://localhost:3030/players/${id}`)
+            axios.delete(`${API_URL}/players/${id}`)
                 .then(res => {
                     alert("Data Deleted Successfully...");
                     setData(data.filter(item => item.id !== id));

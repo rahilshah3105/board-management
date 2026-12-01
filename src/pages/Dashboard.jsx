@@ -650,7 +650,7 @@ const Dashboard = () => {
                     <span style={{ padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem',
                       background: match.status === 'live' ? 'rgba(16,185,129,0.15)' : match.status === 'completed' ? 'rgba(99,102,241,0.15)' : 'rgba(245,158,11,0.15)',
                       color: match.status === 'live' ? '#10b981' : match.status === 'completed' ? '#6366f1' : '#f59e0b' }}>
-                      {match.status.toUpperCase()}
+                      {match?.status?.toUpperCase()}
                     </span>
                   </div>
                 </div>

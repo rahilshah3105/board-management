@@ -514,10 +514,10 @@ const FundManagement = () => {
                 📥 Import Records
               </button>
               {showImportMenu && (
-                <div className="import-dropdown" style={{ position: 'absolute', right: 0, marginTop: '0.5rem', zIndex: 9999 }}>
+                <div className="import-dropdown">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <button className="btn import-option" onClick={handleSelectFromLocal}>Select from Local</button>
-                    <button className="btn import-option" onClick={handleOpenPasteModal}>Adding here (Paste JSON)</button>
+                    <button className="import-option" onClick={handleSelectFromLocal}>📁 Select from Local</button>
+                    <button className="import-option" onClick={handleOpenPasteModal}>📋 Adding here (Paste JSON)</button>
                   </div>
                 </div>
               )}

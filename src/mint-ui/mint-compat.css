@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Mint compatibility layer
+   Maps the most common legacy Tailwind utility colours onto Mint tokens.
+   Scoped to .mint-app so it never leaks into unrelated pages.
+   Import AFTER the app's own CSS and AFTER mint.css.
+   ========================================================================== */
+
+.mint-app .bg-white,
+.mint-app .bg-gray-50,
+.mint-app .bg-gray-100,
+.mint-app .bg-slate-50,
+.mint-app .bg-slate-100 {
+  background-color: var(--mint-bg-card) !important;
+}
+
+.mint-app .bg-gray-800,
+.mint-app .bg-gray-900,
+.mint-app .bg-slate-800,
+.mint-app .bg-slate-900,
+.mint-app .bg-slate-950 {
+  background-color: var(--mint-bg-card) !important;
+}
+
+.mint-app .text-gray-900,
+.mint-app .text-gray-800,
+.mint-app .text-slate-900,
+.mint-app .text-slate-100 {
+  color: var(--mint-text) !important;
+}
+
+.mint-app .text-gray-700,
+.mint-app .text-gray-600,
+.mint-app .text-gray-500,
+.mint-app .text-gray-400,
+.mint-app .text-slate-700,
+.mint-app .text-slate-600,
+.mint-app .text-slate-500,
+.mint-app .text-slate-400 {
+  color: var(--mint-text-secondary) !important;
+}
+
+.mint-app .border-gray-100,
+.mint-app .border-gray-200,
+.mint-app .border-gray-300,
+.mint-app .border-gray-700,
+.mint-app .border-slate-700,
+.mint-app .border-slate-800 {
+  border-color: var(--mint-border) !important;
+}
+
+/* Accent remap: emerald / teal / sky / blue -> Mint blue + violet */
+.mint-app .bg-emerald-500,
+.mint-app .bg-emerald-600,
+.mint-app .bg-teal-600,
+.mint-app .bg-sky-500,
+.mint-app .bg-blue-600,
+.mint-app .hover\:bg-emerald-700:hover,
+.mint-app .hover\:bg-blue-700:hover {
+  background-color: var(--mint-accent) !important;
+}
+
+.mint-app .text-emerald-600,
+.mint-app .text-emerald-500,
+.mint-app .text-emerald-400,
+.mint-app .text-teal-600,
+.mint-app .text-sky-500,
+.mint-app .text-blue-600,
+.mint-app .text-blue-400 {
+  color: var(--mint-accent) !important;
+}
+
+.mint-app .border-emerald-500,
+.mint-app .border-emerald-300,
+.mint-app .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+
+.mint-app .from-emerald-500 {
+  --tw-gradient-from: var(--mint-accent) !important;
+}
+
+.mint-app .to-teal-600 {
+  --tw-gradient-to: var(--mint-accent-2) !important;
+}
+
+.mint-app .bg-emerald-50,
+.mint-app .bg-blue-50,
+.mint-app .bg-indigo-50 {
+  background-color: var(--mint-accent-soft) !important;
+}
+
+.mint-app .dark\:bg-emerald-900\/20,
+.mint-app .dark\:bg-blue-900\/20,
+.mint-app .dark\:bg-indigo-900\/20 {
+  background-color: var(--mint-accent-soft) !important;
+}
+
+/* Rounded legacy cards keep their shape, but inherit Mint borders. */
+.mint-app .shadow-sm,
+.mint-app .shadow-lg,
+.mint-app .shadow-xl {
+  box-shadow: var(--mint-shadow-sm) !important;
+}

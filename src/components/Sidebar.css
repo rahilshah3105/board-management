@@ -174,3 +174,24 @@
 [data-theme="light"] .sidebar-footer {
   border-top: 1px solid var(--border-color);
 }
+
+.sidebar-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.25));
+  font-size: 0.75rem;
+}
+
+.sidebar-legal-links a {
+  color: var(--text-secondary, #64748b);
+  text-decoration: none;
+}
+
+.sidebar-legal-links a:hover {
+  color: var(--primary-color, #3b82f6);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

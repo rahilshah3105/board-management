@@ -1,0 +1,4 @@
+# ads.txt for Shree Chintamani Cricket Association
+# Add your authorised seller lines from each ad network, for example:
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# infolinks.com, 3446076, RESELLER

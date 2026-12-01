@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { useEffect } from 'react';
+import './mint-ui/mint.css';
 import { useStore } from './store/useStore';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -16,6 +17,7 @@ import BallsContribution from './pages/BallsContribution';
 import BatsContribution from './pages/BatsContribution';
 import Rules from './pages/Rules';
 import Gallery from './pages/Gallery';
+import Apps from './pages/Apps';
 import CustomDialog from './components/CustomDialog';
 import NotFound from './pages/NotFound';
 
@@ -24,6 +26,7 @@ function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-mint-theme', theme === 'dark' ? 'dark' : 'light');
   }, [theme]);
 
   useEffect(() => {
@@ -49,6 +52,7 @@ function App() {
             <Route path="login" element={<Login />} />
             <Route path="rules" element={<Rules />} />
             <Route path="gallery" element={<Gallery />} />
+            <Route path="apps" element={<Apps />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

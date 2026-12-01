@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image } from 'lucide-react';
+import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image, Globe } from 'lucide-react';
 import { useStore, showConfirm } from '../store/useStore';
 import ExportData from './ExportData';
 import './Sidebar.css';
@@ -23,6 +23,7 @@ const Sidebar = () => {
     { path: '/rules', label: 'Rules', icon: <BookOpen size={20} /> },
     { path: '/matches', label: 'Matches', icon: <Trophy size={20} /> },
     { path: '/gallery', label: 'Gallery', icon: <Image size={20} /> },
+    { path: '/apps', label: 'All apps', icon: <Globe size={20} /> },
   ];
 
   const isFundManagementActive =
@@ -82,6 +83,12 @@ const Sidebar = () => {
             <span>Admin Login</span>
           </button>
         )}
+
+        <nav className="sidebar-legal-links" aria-label="Legal">
+          <a href="/privacy.html">Privacy</a>
+          <a href="/terms.html">Terms</a>
+          <a href="/contact.html">Contact</a>
+        </nav>
       </div>
     </aside>
   );

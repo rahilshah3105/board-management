@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /funds
+Disallow: /players
+Disallow: /balls
+Disallow: /matches/new
+Disallow: /matches/:id/score
+
+Sitemap: https://cca-management.vercel.app/sitemap.xml

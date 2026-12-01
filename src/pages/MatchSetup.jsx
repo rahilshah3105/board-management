@@ -88,7 +88,16 @@ const MatchSetup = () => {
   const [newName1, setNewName1] = useState('');
   const [newName2, setNewName2] = useState('');
 
-  const existingOptions = players.map(p => ({ label: p.name, value: p.id }));
+  // Selected player IDs across both teams
+  const selectedPlayerIds = new Set([
+    ...team1Players.map(p => p.id),
+    ...team2Players.map(p => p.id)
+  ]);
+
+  // Available options filtered so selected players do not appear in either team dropdown
+  const availableOptions = players
+    .filter(p => !selectedPlayerIds.has(p.id))
+    .map(p => ({ label: p.name, value: p.id }));
 
   const addExistingToTeam = (setter, playerId) => {
     if (!playerId) return;
@@ -102,6 +111,14 @@ const MatchSetup = () => {
     if (!trimmed) return;
     if (!validateTeamName(trimmed)) {
       await showAlert('Player name cannot contain numbers or special characters.');
+      return;
+    }
+    const allSelectedNames = [
+      ...team1Players.map(p => p.name.toLowerCase()),
+      ...team2Players.map(p => p.name.toLowerCase())
+    ];
+    if (allSelectedNames.includes(trimmed.toLowerCase())) {
+      await showAlert(`"${trimmed}" is already selected in a team.`);
       return;
     }
     setter(prev => [...prev, { id: crypto.randomUUID(), name: trimmed }]);
@@ -210,7 +227,7 @@ const MatchSetup = () => {
               team="team1"
               teamPlayers={team1Players}
               setter={setTeam1Players}
-              existingOptions={existingOptions}
+              existingOptions={availableOptions}
               newName={newName1}
               onNameChange={setNewName1}
               onAddNew={() => addNewToTeam(setTeam1Players, newName1, setNewName1)}
@@ -223,7 +240,7 @@ const MatchSetup = () => {
               team="team2"
               teamPlayers={team2Players}
               setter={setTeam2Players}
-              existingOptions={existingOptions}
+              existingOptions={availableOptions}
               newName={newName2}
               onNameChange={setNewName2}
               onAddNew={() => addNewToTeam(setTeam2Players, newName2, setNewName2)}

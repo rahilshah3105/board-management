@@ -29,3 +29,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Developer/local files
+*.md
+*.env
+.env*
+*.yml
+*.yaml
+*.log

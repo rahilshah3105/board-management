@@ -68,11 +68,11 @@ export const useStore = create(
         theme: state.theme === 'light' ? 'dark' : 'light'
       })),
 
-      // Firebase Sync Initialization
+      // PostgreSQL Sync Initialization
       initFirebaseSync: () => {
         if (get().isFirebaseSynced) return;
 
-        const safe = (fn) => { try { fn(); } catch(e) { console.warn('Firebase sync error:', e.message); } };
+        const safe = (fn) => { try { fn(); } catch(e) { console.warn('PostgreSQL sync error:', e.message); } };
 
         safe(() => {
           const state = get();

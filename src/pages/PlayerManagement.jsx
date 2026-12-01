@@ -242,10 +242,10 @@ const PlayerManagement = () => {
                 📥 Import JSON
               </button>
               {showImportMenu && (
-                <div className="custom-select-menu" style={{ position: 'absolute', right: 0, marginTop: '0.5rem', background: 'var(--panel-bg)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', zIndex: 9999, boxShadow: '0 8px 24px rgba(0,0,0,0.6)', minWidth: '200px', color: 'var(--text-color)' }}>
+                <div className="import-dropdown">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <button className="btn" onClick={() => { setShowImportMenu(false); document.getElementById('import-players-input')?.click(); }} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Select from Local</button>
-                    <button className="btn" onClick={() => { setShowImportMenu(false); setPasteJsonText(''); setShowPasteModal(true); }} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>Adding here (Paste JSON)</button>
+                    <button className="import-option" onClick={() => { setShowImportMenu(false); document.getElementById('import-players-input')?.click(); }}>📁 Select from Local</button>
+                    <button className="import-option" onClick={() => { setShowImportMenu(false); setPasteJsonText(''); setShowPasteModal(true); }}>📋 Adding here (Paste JSON)</button>
                   </div>
                 </div>
               )}

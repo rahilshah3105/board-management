@@ -1,0 +1,510 @@
+/* ==========================================================================
+   Mint custom controls — listbox, calendar and action menu
+   Tokens can be overridden by any host app with --mint-control-* variables.
+   ========================================================================== */
+
+:root {
+  --mint-control-bg: var(--mint-bg-card, #18181b);
+  --mint-control-panel: var(--mint-bg-elevated, #121214);
+  --mint-control-hover: var(--mint-bg-hover, #27272a);
+  --mint-control-border: var(--mint-border, rgba(255, 255, 255, 0.1));
+  --mint-control-border-strong: var(--mint-border-strong, rgba(255, 255, 255, 0.18));
+  --mint-control-text: var(--mint-text, #f4f4f5);
+  --mint-control-text-muted: var(--mint-text-secondary, #a1a1aa);
+  --mint-control-accent: var(--mint-accent, #3b82f6);
+  --mint-control-accent-soft: var(--mint-accent-soft, rgba(59, 130, 246, 0.14));
+  --mint-control-radius: var(--mint-radius, 12px);
+  --mint-control-shadow: var(--mint-shadow, 0 18px 50px rgba(0, 0, 0, 0.45));
+  --mint-control-font: var(--mint-font, inherit);
+}
+
+.mint-select-control,
+.mint-calendar-control,
+.mint-menu-control {
+  position: relative;
+  display: inline-flex;
+  font-family: var(--mint-control-font);
+}
+
+.mint-select-control--full,
+.mint-calendar-control--full {
+  display: flex;
+  width: 100%;
+}
+
+.mint-select-control__trigger,
+.mint-calendar-control__trigger,
+.mint-menu-control__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--mint-control-border);
+  border-radius: var(--mint-control-radius);
+  background: var(--mint-control-bg);
+  color: var(--mint-control-text);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  line-height: 1.2;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+
+.mint-select-control__trigger:hover:not(:disabled),
+.mint-calendar-control__trigger:hover:not(:disabled),
+.mint-menu-control__trigger:hover:not(:disabled) {
+  border-color: var(--mint-control-border-strong);
+  background: var(--mint-control-hover);
+}
+
+.mint-select-control__trigger:focus-visible,
+.mint-calendar-control__trigger:focus-visible,
+.mint-menu-control__trigger:focus-visible {
+  border-color: var(--mint-control-accent);
+  box-shadow: 0 0 0 3px var(--mint-control-accent-soft);
+}
+
+.mint-select-control__trigger:active:not(:disabled),
+.mint-calendar-control__trigger:active:not(:disabled),
+.mint-menu-control__trigger:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mint-select-control__trigger:disabled,
+.mint-calendar-control__trigger:disabled,
+.mint-menu-control__trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mint-select-control--compact .mint-select-control__trigger {
+  min-height: 30px;
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+
+.mint-select-control__value,
+.mint-calendar-control__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mint-select-control__value.is-placeholder,
+.mint-calendar-control__value.is-placeholder {
+  color: var(--mint-control-text-muted);
+  font-weight: 500;
+}
+
+.mint-select-control__icon,
+.mint-menu-control__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.mint-select-control__chevron,
+.mint-calendar-control__chevron,
+.mint-menu-control__chevron {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  color: var(--mint-control-text-muted);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.mint-select-control__chevron.is-open,
+.mint-calendar-control__chevron.is-open,
+.mint-menu-control__chevron.is-open {
+  transform: rotate(180deg);
+  color: var(--mint-control-accent);
+}
+
+.mint-select-control__panel,
+.mint-menu-control__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 90;
+  min-width: 100%;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--mint-control-border);
+  border-radius: var(--mint-control-radius);
+  background: var(--mint-control-panel);
+  box-shadow: var(--mint-control-shadow);
+  animation: mint-control-pop 0.16s ease-out;
+}
+
+.mint-menu-control--right .mint-menu-control__panel {
+  left: auto;
+  right: 0;
+}
+
+@keyframes mint-control-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Listbox
+   -------------------------------------------------------------------------- */
+
+.mint-select-control__search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 2px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--mint-control-border);
+  border-radius: 8px;
+  background: var(--mint-control-bg);
+  color: var(--mint-control-text-muted);
+}
+
+.mint-select-control__search svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+.mint-select-control__search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--mint-control-text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.mint-select-control__search input::placeholder {
+  color: var(--mint-control-text-muted);
+}
+
+.mint-select-control__options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mint-select-control__option,
+.mint-menu-control__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mint-control-text);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mint-select-control__option:hover,
+.mint-select-control__option.is-highlighted,
+.mint-menu-control__item:hover,
+.mint-menu-control__item.is-highlighted {
+  background: var(--mint-control-hover);
+}
+
+.mint-select-control__option.is-selected {
+  color: var(--mint-control-accent);
+  font-weight: 650;
+  background: var(--mint-control-accent-soft);
+}
+
+.mint-select-control__option[aria-disabled='true'],
+.mint-menu-control__item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mint-select-control__option--success {
+  color: #10b981;
+}
+.mint-select-control__option--warning {
+  color: #f59e0b;
+}
+.mint-select-control__option--danger {
+  color: #ef4444;
+}
+
+.mint-select-control__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mint-select-control__check {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  flex: 0 0 15px;
+  color: currentColor;
+}
+
+.mint-select-control__empty {
+  padding: 12px 9px;
+  color: var(--mint-control-text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.mint-select-control__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 9px;
+  border: 1px dashed var(--mint-control-border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mint-control-accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mint-select-control__add:hover {
+  background: var(--mint-control-accent-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Calendar / month picker
+   -------------------------------------------------------------------------- */
+
+.mint-calendar-control__icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--mint-control-accent);
+}
+
+.mint-calendar-control__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 95;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid var(--mint-control-border);
+  border-radius: var(--mint-control-radius);
+  background: var(--mint-control-panel);
+  box-shadow: var(--mint-control-shadow);
+  animation: mint-control-pop 0.16s ease-out;
+}
+
+.mint-calendar-control__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mint-calendar-control__header-selects {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mint-calendar-control__header-selects .mint-select-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.mint-calendar-control__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border: 1px solid var(--mint-control-border);
+  border-radius: 8px;
+  background: var(--mint-control-bg);
+  color: var(--mint-control-text);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.mint-calendar-control__nav svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mint-calendar-control__nav:hover {
+  background: var(--mint-control-hover);
+  border-color: var(--mint-control-border-strong);
+}
+
+.mint-calendar-control__weekdays,
+.mint-calendar-control__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.mint-calendar-control__weekdays {
+  margin-bottom: 4px;
+}
+
+.mint-calendar-control__weekdays span {
+  color: var(--mint-control-text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.mint-calendar-control__day,
+.mint-calendar-control__month {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mint-control-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.mint-calendar-control__day:hover:not(:disabled),
+.mint-calendar-control__month:hover:not(:disabled),
+.mint-calendar-control__day.is-active,
+.mint-calendar-control__day:focus-visible,
+.mint-calendar-control__month:focus-visible {
+  background: var(--mint-control-hover);
+  border-color: var(--mint-control-border-strong);
+}
+
+.mint-calendar-control__day.is-outside {
+  color: var(--mint-control-text-muted);
+  opacity: 0.6;
+}
+
+.mint-calendar-control__day.is-today {
+  border-color: var(--mint-control-accent);
+  color: var(--mint-control-accent);
+}
+
+.mint-calendar-control__day.is-selected,
+.mint-calendar-control__month.is-selected {
+  background: var(--mint-control-accent);
+  border-color: var(--mint-control-accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.mint-calendar-control__day:disabled,
+.mint-calendar-control__month:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mint-calendar-control__months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.mint-calendar-control__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mint-control-border);
+}
+
+.mint-calendar-control__footer-btn {
+  padding: 6px 10px;
+  border: 1px solid var(--mint-control-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mint-control-text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mint-calendar-control__footer-btn:hover {
+  background: var(--mint-control-hover);
+  color: var(--mint-control-text);
+}
+
+.mint-calendar-control__footer-btn--accent {
+  border-color: var(--mint-control-accent);
+  background: var(--mint-control-accent);
+  color: #fff;
+}
+
+.mint-calendar-control__footer-btn--accent:hover {
+  filter: brightness(1.08);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   Action menu
+   -------------------------------------------------------------------------- */
+
+.mint-menu-control__trigger {
+  width: auto;
+}
+
+.mint-menu-control__panel {
+  min-width: 190px;
+}
+
+.mint-menu-control__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--mint-control-border);
+}
+
+@media (max-width: 480px) {
+  .mint-calendar-control__panel {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}

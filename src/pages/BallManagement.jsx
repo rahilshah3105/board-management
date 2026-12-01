@@ -174,13 +174,21 @@ const BallManagement = () => {
 
   const handleAddSubmit = (e) => {
     e.preventDefault();
-    if (!formData.quantity || !formData.date) return;
-    if (formData.type === 'LOST' && !formData.playerId) return;
+    if (!formData.quantity) {
+      alert('Please enter a valid quantity.');
+      return;
+    }
+    if (formData.type === 'LOST' && !formData.playerId) {
+      alert('Please select the player who lost the ball.');
+      return;
+    }
     
+    const finalDate = formData.date ? new Date(formData.date).toISOString() : new Date().toISOString();
+
     addBallRecord({
       ...formData,
       quantity: Number(formData.quantity),
-      date: new Date(formData.date).toISOString()
+      date: finalDate
     });
     
     setFormData({ quantity: '', type: 'LOST', playerId: '', reason: 'Lost on road', description: '', date: '' });
@@ -189,8 +197,14 @@ const BallManagement = () => {
 
   const handleEditSubmit = (e) => {
     e.preventDefault();
-    if (!editingBall.quantity) return;
-    if (editingBall.type === 'LOST' && !editingBall.playerId) return;
+    if (!editingBall.quantity) {
+      alert('Please enter a valid quantity.');
+      return;
+    }
+    if (editingBall.type === 'LOST' && !editingBall.playerId) {
+      alert('Please select the player.');
+      return;
+    }
 
     const isRecovered = editingBall.type === 'LOST' ? !!editingBall.recovered : false;
 
@@ -301,28 +315,10 @@ const BallManagement = () => {
                 📥 Import Records
               </button>
               {showImportMenu && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    right: 0,
-                    marginTop: '0.5rem',
-                    background: 'var(--panel-bg)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '0.5rem',
-                    zIndex: 9999,
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-                    minWidth: '200px',
-                    color: 'var(--text-color)'
-                  }}
-                >
+                <div className="import-dropdown">
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <button className="btn" onClick={handleSelectFromLocal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>
-                      Select from Local
-                    </button>
-                    <button className="btn" onClick={handleOpenPasteModal} style={{ background: 'transparent', border: 'none', textAlign: 'left', color: 'var(--text-color)' }}>
-                      Adding here (Paste JSON)
-                    </button>
+                    <button className="import-option" onClick={handleSelectFromLocal}>📁 Select from Local</button>
+                    <button className="import-option" onClick={handleOpenPasteModal}>📋 Adding here (Paste JSON)</button>
                   </div>
                 </div>
               )}
