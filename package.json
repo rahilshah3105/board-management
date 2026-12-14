@@ -9,7 +9,7 @@
     "build": "vite build",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "test": "node ../mint-ui/scripts/smoke.mjs"
+    "test": "node ../mintkit/packages/mint-ui/scripts/smoke.mjs"
   },
   "dependencies": {
     "axios": "^1.7.2",

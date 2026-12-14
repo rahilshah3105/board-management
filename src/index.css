@@ -148,8 +148,8 @@ a:hover {
   .main-content {
     margin-left: 0;
     padding: 1rem;
-    padding-bottom: 5rem;
-    /* Mobile nav space */
+    /* Two-row grid bottom nav needs a little more clearance */
+    padding-bottom: 8rem;
   }
 }
 

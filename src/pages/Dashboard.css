@@ -80,6 +80,34 @@
   }
 }
 
+/* Below desktop the stat cards become a normal wrapping grid: no nested
+   horizontal scroller and no off-screen cards. */
+@media (max-width: 1024px) {
+  .stats-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+    padding: 0.25rem 0 0.5rem;
+  }
+
+  .slider-arrow-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stat-card {
+    padding: 1.15rem;
+    gap: 1rem;
+  }
+}
+
 .stat-card {
   display: flex;
   align-items: center;

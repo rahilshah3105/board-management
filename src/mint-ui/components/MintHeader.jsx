@@ -20,12 +20,21 @@ function MoonIcon() {
 
 function MenuIcon({ open }) {
   return open ? (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }} aria-hidden="true">
       <path d="M18 6 6 18M6 6l12 12" />
     </svg>
   ) : (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }} aria-hidden="true">
       <path d="M3 6h18M3 12h18M3 18h18" />
+    </svg>
+  );
+}
+
+function HubIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
     </svg>
   );
 }
@@ -41,6 +50,9 @@ export default function MintHeader({
   tagline = 'Free web tools',
   links = [],
   homeHref = '/',
+  hubHref,
+  hubLabel = 'ToolTrove',
+  showHubLink = true,
   logo,
   theme: controlledTheme,
   onToggleTheme,
@@ -50,6 +62,10 @@ export default function MintHeader({
   const theme = controlledTheme || contextTheme;
   const [menuOpen, setMenuOpen] = useState(false);
   const navRef = useRef(null);
+
+  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+  const envHub = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_HUB_URL) || '';
+  const resolvedHubHref = hubHref || envHub || (isLocalHost ? 'http://127.0.0.1:5188/' : 'https://tooltrove.site/');
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -105,6 +121,17 @@ export default function MintHeader({
 
         <div className="mint-header-actions">
           {actions}
+          {showHubLink && (
+            <a
+              className="mint-hub-pill"
+              href={resolvedHubHref}
+              title={`Visit ${hubLabel} main website`}
+              aria-label={`Visit ${hubLabel} main website`}
+            >
+              <HubIcon />
+              <span>{hubLabel}</span>
+            </a>
+          )}
           <button
             type="button"
             className="mint-icon-btn"

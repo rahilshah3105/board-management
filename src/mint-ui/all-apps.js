@@ -122,9 +122,27 @@ export function isLocalAppEnvironment() {
   return LOCAL_HOSTS.has(hostname);
 }
 
+const SUBDOMAINS = {
+  DevMint: 'devmint',
+  PassGen: 'passgen',
+  TaskMint: 'taskmint',
+  TextMint: 'textmint',
+  InstaMint: 'instamint',
+  NewsPulse: 'newspulse',
+  'Image Studio': 'imagestudio',
+  Portfolio: 'portfolio',
+  SalaryCompass: 'salary',
+};
+
 export function resolveAppUrl(app) {
   if (!app) return '';
-  return isLocalAppEnvironment() && app.localUrl ? app.localUrl : app.url;
+  if (isLocalAppEnvironment() && app.localUrl) return app.localUrl;
+  const hubDomain = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_HUB_DOMAIN) || '';
+  const sub = app.subdomain || SUBDOMAINS[app.name];
+  if (hubDomain && sub && app.name !== 'DevTools Exporter') {
+    return `https://${sub}.${hubDomain.replace(/^https?:\/\//, '').replace(/\/+$/, '')}/`;
+  }
+  return app.url;
 }
 
 /**

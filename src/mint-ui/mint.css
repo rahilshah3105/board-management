@@ -113,6 +113,14 @@ html[data-mint-theme] {
   scroll-behavior: smooth;
 }
 
+/* Never let an off-canvas drawer, popover or long word create a page-level
+   horizontal scrollbar. Horizontal scroll should not exist in the product. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 html[data-mint-theme='light'] {
   color-scheme: light;
 }
@@ -385,16 +393,11 @@ body.mint-body {
 .mint-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
   margin-left: 10px;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.mint-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .mint-nav-link {
@@ -425,6 +428,47 @@ body.mint-body {
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.mint-hub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mint-accent) 42%, var(--mint-border));
+  background: color-mix(in srgb, var(--mint-accent) 11%, var(--mint-bg-card));
+  color: var(--mint-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.mint-hub-pill:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--mint-accent) 18%, var(--mint-bg-card));
+  border-color: var(--mint-accent);
+}
+
+.mint-header svg,
+.mint-footer svg,
+.mint-btn svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .mint-hub-pill {
+    padding: 0 9px;
+    width: 36px;
+    justify-content: center;
+  }
+  .mint-hub-pill span {
+    display: none;
+  }
 }
 
 .mint-icon-btn {
@@ -1176,7 +1220,8 @@ body.mint-body {
   right: 16px;
   bottom: 16px;
   z-index: 150;
-  max-width: 760px;
+  width: auto;
+  max-width: min(760px, calc(100vw - 32px));
   margin: 0 auto;
   padding: 16px 18px;
   border-radius: var(--mint-radius-lg);
@@ -1191,8 +1236,8 @@ body.mint-body {
 
 .mint-cookie p {
   margin: 0;
-  flex: 1;
-  min-width: 220px;
+  flex: 1 1 220px;
+  min-width: 0;
   font-size: 0.82rem;
   line-height: 1.5;
   color: var(--mint-text-secondary);
@@ -1261,6 +1306,29 @@ body.mint-body {
    -------------------------------------------------------------------------- */
 
 @media (max-width: 900px) {
+  .mint-nav {
+    position: absolute;
+    top: 66px;
+    left: 0;
+    right: 0;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 14px 14px;
+    background: var(--mint-bg-card);
+    border-bottom: 1px solid var(--mint-border);
+    box-shadow: var(--mint-shadow-sm);
+    z-index: 120;
+  }
+
+  .mint-nav.is-open {
+    display: flex;
+  }
+
+  .mint-menu-btn {
+    display: inline-grid;
+  }
+
   .mint-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1278,28 +1346,6 @@ body.mint-body {
   .mint-header-inner {
     gap: 10px;
     padding: 8px 14px;
-  }
-
-  .mint-nav {
-    position: absolute;
-    top: 66px;
-    left: 0;
-    right: 0;
-    display: none;
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 14px 14px;
-    background: var(--mint-bg-card);
-    border-bottom: 1px solid var(--mint-border);
-    box-shadow: var(--mint-shadow-sm);
-  }
-
-  .mint-nav.is-open {
-    display: flex;
-  }
-
-  .mint-menu-btn {
-    display: inline-grid;
   }
 
   .mint-grid-2,
