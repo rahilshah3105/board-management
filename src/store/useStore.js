@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { saveItemToDB, deleteItemFromDB, subscribeToCollection } from '../services/db';
+import { DEFAULT_BOARD, DEFAULT_BOARD_ID, createBoardFromConfig } from '../data/boardTemplates';
 
 const OWNER_NAME = import.meta.env.VITE_OWNER_NAME || 'Rahil';
 const OWNER_PASSWORD = import.meta.env.VITE_OWNER_PASSWORD || '';
@@ -33,6 +34,11 @@ export const useStore = create(
     (set, get) => ({
       players: initialPlayers,
       admins: [], // { id: playerId, name, passwordHash }
+      boards: [DEFAULT_BOARD],
+      activeBoardId: DEFAULT_BOARD_ID,
+      boardMembers: [],
+      boardTransactions: [],
+      boardItems: [],
       adminName: null,
       adminId: null,
       rules: [],
@@ -306,6 +312,115 @@ export const useStore = create(
         set((state) => ({ matches: state.matches.filter(m => m.id !== id) }));
         deleteItemFromDB('matches', id);
       },
+
+      // --- Dynamic Multi-Board Actions ---
+      createBoard: (config) => {
+        const board = createBoardFromConfig(config);
+        set((state) => ({
+          boards: [...(state.boards?.length ? state.boards : [DEFAULT_BOARD]), board],
+          activeBoardId: board.id,
+        }));
+        return board;
+      },
+
+      switchBoard: (boardId) => {
+        set((state) => {
+          const exists = (state.boards || []).some((b) => b.id === boardId);
+          return exists ? { activeBoardId: boardId } : {};
+        });
+      },
+
+      updateBoard: (boardId, updates) => {
+        set((state) => ({
+          boards: (state.boards || [DEFAULT_BOARD]).map((b) =>
+            b.id === boardId ? { ...b, ...updates } : b
+          ),
+        }));
+      },
+
+      deleteBoard: (boardId) => {
+        if (boardId === DEFAULT_BOARD_ID) return false;
+        set((state) => {
+          const remaining = (state.boards || [DEFAULT_BOARD]).filter((b) => b.id !== boardId);
+          const nextBoards = remaining.length ? remaining : [DEFAULT_BOARD];
+          return {
+            boards: nextBoards,
+            activeBoardId: state.activeBoardId === boardId ? nextBoards[0].id : state.activeBoardId,
+            boardMembers: (state.boardMembers || []).filter((m) => m.boardId !== boardId),
+            boardTransactions: (state.boardTransactions || []).filter((t) => t.boardId !== boardId),
+            boardItems: (state.boardItems || []).filter((i) => i.boardId !== boardId),
+          };
+        });
+        return true;
+      },
+
+      addBoardMember: (member) => {
+        const newMember = {
+          id: crypto.randomUUID(),
+          boardId: member.boardId || get().activeBoardId || DEFAULT_BOARD_ID,
+          name: String(member.name || '').trim(),
+          email: String(member.email || '').trim(),
+          role: String(member.role || '').trim(),
+          createdAt: new Date().toISOString(),
+        };
+        set((state) => ({ boardMembers: [...(state.boardMembers || []), newMember] }));
+        return newMember;
+      },
+
+      updateBoardMember: (id, updates) => {
+        set((state) => ({
+          boardMembers: (state.boardMembers || []).map((m) => (m.id === id ? { ...m, ...updates } : m)),
+        }));
+      },
+
+      removeBoardMember: (id) => {
+        set((state) => ({
+          boardMembers: (state.boardMembers || []).filter((m) => m.id !== id),
+        }));
+      },
+
+      addBoardTransaction: (tx) => {
+        const newTx = {
+          ...tx,
+          id: crypto.randomUUID(),
+          boardId: tx.boardId || get().activeBoardId || DEFAULT_BOARD_ID,
+          amount: Number(tx.amount) || 0,
+          date: tx.date ? new Date(tx.date).toISOString() : new Date().toISOString(),
+        };
+        set((state) => ({ boardTransactions: [newTx, ...(state.boardTransactions || [])] }));
+        return newTx;
+      },
+
+      removeBoardTransaction: (id) => {
+        set((state) => ({
+          boardTransactions: (state.boardTransactions || []).filter((t) => t.id !== id),
+        }));
+      },
+
+      addBoardItem: (item) => {
+        const newItem = {
+          ...item,
+          id: crypto.randomUUID(),
+          boardId: item.boardId || get().activeBoardId || DEFAULT_BOARD_ID,
+          quantity: Number(item.quantity) || 1,
+          price: item.price !== '' && item.price !== null && item.price !== undefined ? Number(item.price) : null,
+          date: item.date ? new Date(item.date).toISOString() : new Date().toISOString(),
+        };
+        set((state) => ({ boardItems: [newItem, ...(state.boardItems || [])] }));
+        return newItem;
+      },
+
+      updateBoardItem: (id, updates) => {
+        set((state) => ({
+          boardItems: (state.boardItems || []).map((i) => (i.id === id ? { ...i, ...updates } : i)),
+        }));
+      },
+
+      removeBoardItem: (id) => {
+        set((state) => ({
+          boardItems: (state.boardItems || []).filter((i) => i.id !== id),
+        }));
+      },
       
     }),
     {
@@ -316,6 +431,11 @@ export const useStore = create(
         fundTransactions: state.fundTransactions,
         balls: state.balls,
         matches: state.matches,
+        boards: state.boards,
+        activeBoardId: state.activeBoardId,
+        boardMembers: state.boardMembers,
+        boardTransactions: state.boardTransactions,
+        boardItems: state.boardItems,
         theme: state.theme,
         isAdmin: state.isAdmin,
         adminName: state.adminName,

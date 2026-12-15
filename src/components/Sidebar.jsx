@@ -1,11 +1,13 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image, Globe } from 'lucide-react';
+import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image, Globe, Layers } from 'lucide-react';
 import { useStore, showConfirm } from '../store/useStore';
+import { DEFAULT_BOARD, DEFAULT_BOARD_ID } from '../data/boardTemplates';
 import ExportData from './ExportData';
 import './Sidebar.css';
 
 const Sidebar = () => {
-  const { theme, toggleTheme, isAdmin, logout, adminName } = useStore();
+  const { theme, toggleTheme, isAdmin, logout, adminName, boards = [DEFAULT_BOARD], activeBoardId = DEFAULT_BOARD_ID } = useStore();
+  const activeBoard = boards.find((b) => b.id === activeBoardId) || boards[0] || DEFAULT_BOARD;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -17,11 +19,12 @@ const Sidebar = () => {
 
   const navItems = [
     { path: '/', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { path: '/funds', label: 'Fund Management', icon: <IndianRupee size={20} /> },
-    { path: '/balls', label: 'Ball Inventory', icon: <CircleDashed size={20} /> },
-    { path: '/players', label: 'Players', icon: <Users size={20} /> },
-    { path: '/rules', label: 'Rules', icon: <BookOpen size={20} /> },
-    { path: '/matches', label: 'Matches', icon: <Trophy size={20} /> },
+    { path: '/boards', label: `Boards (${boards.length})`, icon: <Layers size={20} /> },
+    { path: '/funds', label: activeBoard.fundsLabel || 'Fund Management', icon: <IndianRupee size={20} /> },
+    { path: '/balls', label: activeBoard.inventoryLabel || 'Ball Inventory', icon: <CircleDashed size={20} /> },
+    { path: '/players', label: activeBoard.membersLabel || 'Players', icon: <Users size={20} /> },
+    { path: '/rules', label: activeBoard.rulesLabel || 'Rules', icon: <BookOpen size={20} /> },
+    { path: '/matches', label: activeBoard.eventsLabel || 'Matches', icon: <Trophy size={20} /> },
     { path: '/gallery', label: 'Gallery', icon: <Image size={20} /> },
     { path: '/apps', label: 'All apps', icon: <Globe size={20} /> },
   ];
@@ -34,10 +37,10 @@ const Sidebar = () => {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-header">
-        <div className="logo-icon">🏏</div>
+      <div className="sidebar-header" onClick={() => navigate('/boards')} style={{ cursor: 'pointer' }} title="Switch or create organization board">
+        <div className="logo-icon">{activeBoard.icon || '🏏'}</div>
         <div>
-          <h2>{isAdmin ? 'CCA Admin' : 'CCA'}</h2>
+          <h2>{activeBoard.name}{isAdmin ? ' · Admin' : ''}</h2>
           {isAdmin && adminName && (
             <p style={{ margin: '0.15rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
               Logged in as {adminName}

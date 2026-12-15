@@ -18,6 +18,7 @@ import BatsContribution from './pages/BatsContribution';
 import Rules from './pages/Rules';
 import Gallery from './pages/Gallery';
 import Apps from './pages/Apps';
+import BoardsHub from './pages/BoardsHub';
 import CustomDialog from './components/CustomDialog';
 import NotFound from './pages/NotFound';
 
@@ -52,6 +53,7 @@ function App() {
             <Route path="login" element={<Login />} />
             <Route path="rules" element={<Rules />} />
             <Route path="gallery" element={<Gallery />} />
+            <Route path="boards" element={<BoardsHub />} />
             <Route path="apps" element={<Apps />} />
             <Route path="*" element={<NotFound />} />
           </Route>

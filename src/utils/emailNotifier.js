@@ -1,9 +1,10 @@
 import { format } from 'date-fns';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || '';
-const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || '';
-const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || '';
+const env = import.meta.env || {};
+const API_URL = env.VITE_API_URL || 'http://localhost:5000/api';
+const EMAILJS_SERVICE_ID = env.VITE_EMAILJS_SERVICE_ID || '';
+const EMAILJS_TEMPLATE_ID = env.VITE_EMAILJS_TEMPLATE_ID || '';
+const EMAILJS_PUBLIC_KEY = env.VITE_EMAILJS_PUBLIC_KEY || '';
 
 export function buildLostBallEmail({ player, ball }) {
   const qty = Number(ball?.quantity) || 1;
