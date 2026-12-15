@@ -13,7 +13,10 @@ const PlayerManagement = () => {
   const { players, addPlayer, updatePlayer, removePlayer, isAdmin, funds, balls, admins, addAdmin, removeAdmin, isOwner } = useStore();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [viewingPlayer, setViewingPlayer] = useState(null);
+  const [emailDraft, setEmailDraft] = useState('');
+  const [emailSavedMsg, setEmailSavedMsg] = useState('');
   const [importStatus, setImportStatus] = useState('');
   const [showImportMenu, setShowImportMenu] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
@@ -36,8 +39,9 @@ const PlayerManagement = () => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    addPlayer({ name });
+    addPlayer({ name: name.trim(), email: email.trim() });
     setName('');
+    setEmail('');
     setShowForm(false);
   };
 
@@ -339,8 +343,8 @@ const PlayerManagement = () => {
       {isAdmin && showForm && (
         <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out' }}>
           <h2 className="mb-4">New Player</h2>
-          <form onSubmit={handleSubmit} className="flex" style={{ gap: '1rem', alignItems: 'flex-end' }}>
-            <div className="form-group" style={{ flex: '1', marginBottom: 0 }}>
+          <form onSubmit={handleSubmit} className="flex" style={{ gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div className="form-group" style={{ flex: '1', minWidth: '200px', marginBottom: 0 }}>
               <label>Player Name</label>
               <input
                 type="text"
@@ -349,6 +353,16 @@ const PlayerManagement = () => {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter name"
                 required
+              />
+            </div>
+            <div className="form-group" style={{ flex: '1', minWidth: '220px', marginBottom: 0 }}>
+              <label>Email ID (optional, for lost ball alerts)</label>
+              <input
+                type="email"
+                className="form-control"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="player@example.com"
               />
             </div>
             <button type="submit" className="btn btn-success" style={{ background: 'var(--success-color)', color: '#fff', border: 'none' }}>
@@ -400,13 +414,22 @@ const PlayerManagement = () => {
                 processedPlayers.map((player, index) => (
                   <tr
                     key={player.id}
-                    onClick={() => setViewingPlayer(player)}
+                    onClick={() => {
+                      setViewingPlayer(player);
+                      setEmailDraft(player.email || '');
+                      setEmailSavedMsg('');
+                    }}
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
                     onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                   >
                     <td style={{ color: 'var(--text-secondary)', textAlign: 'left' }}>#{index + 1}</td>
-                    <td style={{ fontWeight: 500, textAlign: 'left' }}>{player.name}</td>
+                    <td style={{ fontWeight: 500, textAlign: 'left' }}>
+                      <div>{player.name}</div>
+                      {player.email && (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{player.email}</div>
+                      )}
+                    </td>
                     <td style={{ textAlign: 'center' }}>
                       {(() => {
                         const adminEntry = admins.find(a => a.id === player.id);
@@ -483,6 +506,37 @@ const PlayerManagement = () => {
               <div>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Recovered Balls</p>
                 <p style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--success-color)' }}>{viewingPlayer.ballsRecoveredCount || 0}</p>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.35rem' }}>Linked Email ID</p>
+                {isAdmin ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = emailDraft.trim();
+                      updatePlayer(viewingPlayer.id, { email: clean });
+                      setViewingPlayer({ ...viewingPlayer, email: clean });
+                      setEmailSavedMsg('Email updated');
+                      setTimeout(() => setEmailSavedMsg(''), 2500);
+                    }}
+                    style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}
+                  >
+                    <input
+                      type="email"
+                      className="form-control"
+                      value={emailDraft}
+                      onChange={(e) => setEmailDraft(e.target.value)}
+                      placeholder="player@example.com"
+                      style={{ flex: 1, minWidth: '200px' }}
+                    />
+                    <button type="submit" className="btn btn-primary" style={{ padding: '0.5rem 0.9rem' }}>
+                      Save Email
+                    </button>
+                    {emailSavedMsg && <span style={{ color: 'var(--success-color)', fontSize: '0.82rem' }}>{emailSavedMsg}</span>}
+                  </form>
+                ) : (
+                  <p style={{ fontWeight: 500 }}>{viewingPlayer.email || 'Not linked'}</p>
+                )}
               </div>
             </div>
 

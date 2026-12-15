@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../store/useStore';
-import { Plus, Trash2, ArrowUpDown, Edit2, RotateCcw } from 'lucide-react';
+import { Plus, Trash2, ArrowUpDown, Edit2, RotateCcw, Mail } from 'lucide-react';
 import { format } from 'date-fns';
 import { useSearchParams } from 'react-router-dom';
 import CustomSelect from '../components/CustomSelect';
@@ -8,6 +8,7 @@ import DatePicker from '../components/DatePicker';
 import Modal from '../components/Modal';
 import SearchInput from '../components/SearchInput';
 import { parseImportedFile, validateImportedRecords } from '../utils/importRecords';
+import { sendLostBallEmail } from '../utils/emailNotifier';
 
 const BallManagement = () => {
   const { balls, addBallRecord, updateBallRecord, removeBallRecord, players, isAdmin, addPlayer } = useStore();
@@ -18,13 +19,15 @@ const BallManagement = () => {
   const [viewingBall, setViewingBall] = useState(null);
   
   const [formData, setFormData] = useState({
-    quantity: '',
+    quantity: '1',
+    price: '',
     type: 'LOST',
     playerId: '',
     reason: 'Lost on road',
     description: '',
     date: ''
   });
+  const [notifyByEmail, setNotifyByEmail] = useState(true);
 
   // Filter and Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,9 +70,13 @@ const BallManagement = () => {
     const dateValue = record.date || record.transactionDate || record.createdOn;
     const parsedDate = new Date(dateValue);
 
+    const rawPrice = String(record.price ?? record.amount ?? '').replace(/[^0-9.-]/g, '');
+    const parsedPrice = rawPrice !== '' && !Number.isNaN(Number(rawPrice)) ? Number(rawPrice) : null;
+
     return {
       type: type === 'LOST' ? 'LOST' : 'ADDED',
       quantity: Number.isNaN(qty) ? null : qty,
+      price: parsedPrice,
       player: String(record.player || record.playerName || record.name || '').trim(),
       reason: String(record.reason || record.reasons || record.note || '').trim(),
       description: String(record.description || record.details || '').trim(),
@@ -115,6 +122,7 @@ const BallManagement = () => {
       addBallRecord({
         type: record.type,
         quantity: Number(record.quantity),
+        price: record.price ?? null,
         playerId: playerId || '',
         reason: record.reason || '',
         description: record.description || '',
@@ -172,9 +180,17 @@ const BallManagement = () => {
     setShowPasteModal(false);
   };
 
-  const handleAddSubmit = (e) => {
+  const triggerBallEmail = async (ball) => {
+    const player = players.find((p) => p.id === ball.playerId);
+    const result = await sendLostBallEmail({ player, ball });
+    setImportStatus(result.ok ? result.message : `Error: ${result.message}`);
+    setTimeout(() => setImportStatus(''), 4500);
+  };
+
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.quantity) {
+    const qty = Number(formData.quantity || 1);
+    if (!qty || qty < 1) {
       alert('Please enter a valid quantity.');
       return;
     }
@@ -184,14 +200,27 @@ const BallManagement = () => {
     }
     
     const finalDate = formData.date ? new Date(formData.date).toISOString() : new Date().toISOString();
-
-    addBallRecord({
+    const parsedPrice = formData.price !== '' && formData.price !== null ? Number(formData.price) : null;
+    const payload = {
       ...formData,
-      quantity: Number(formData.quantity),
+      quantity: qty,
+      price: Number.isFinite(parsedPrice) ? parsedPrice : null,
       date: finalDate
-    });
+    };
+
+    addBallRecord(payload);
+
+    if (formData.type === 'LOST' && notifyByEmail) {
+      const selectedPlayer = players.find((p) => p.id === formData.playerId);
+      if (selectedPlayer?.email) {
+        await triggerBallEmail(payload);
+      } else {
+        setImportStatus(`Record saved. ${selectedPlayer?.name || 'Player'} has no linked email ID yet.`);
+        setTimeout(() => setImportStatus(''), 4000);
+      }
+    }
     
-    setFormData({ quantity: '', type: 'LOST', playerId: '', reason: 'Lost on road', description: '', date: '' });
+    setFormData({ quantity: '1', price: '', type: 'LOST', playerId: '', reason: 'Lost on road', description: '', date: '' });
     setShowAddForm(false);
   };
 
@@ -207,10 +236,14 @@ const BallManagement = () => {
     }
 
     const isRecovered = editingBall.type === 'LOST' ? !!editingBall.recovered : false;
+    const parsedPrice = editingBall.price !== '' && editingBall.price !== null && editingBall.price !== undefined
+      ? Number(editingBall.price)
+      : null;
 
     updateBallRecord(editingBall.id, {
       ...editingBall,
       quantity: Number(editingBall.quantity),
+      price: Number.isFinite(parsedPrice) ? parsedPrice : null,
       date: editingBall.date ? new Date(editingBall.date).toISOString() : new Date().toISOString(),
       recovered: isRecovered,
       recoveredAt: isRecovered ? (editingBall.recoveredAt || new Date().toISOString()) : null
@@ -381,6 +414,19 @@ const BallManagement = () => {
               />
             </div>
 
+            <div className="form-group" style={{ flex: '1', minWidth: '120px', marginBottom: 0 }}>
+              <label>Price (₹, optional)</label>
+              <input 
+                type="number" 
+                className="form-control" 
+                value={formData.price}
+                onChange={(e) => setFormData({...formData, price: e.target.value})}
+                placeholder="e.g. 60"
+                min="0"
+                step="any"
+              />
+            </div>
+
             {formData.type === 'LOST' && (
               <>
                 <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
@@ -422,6 +468,24 @@ const BallManagement = () => {
                 onChange={(iso) => setFormData({ ...formData, date: iso })}
               />
             </div>
+
+            {formData.type === 'LOST' && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer', paddingBottom: '0.45rem' }}>
+                <input
+                  type="checkbox"
+                  checked={notifyByEmail}
+                  onChange={(e) => setNotifyByEmail(e.target.checked)}
+                />
+                <span>
+                  Email player
+                  {(() => {
+                    const sel = players.find((p) => p.id === formData.playerId);
+                    if (!sel) return '';
+                    return sel.email ? ` (${sel.email})` : ' (no email linked)';
+                  })()}
+                </span>
+              </label>
+            )}
 
             <button type="submit" className="btn btn-success" style={{ background: 'var(--success-color)', color: '#fff', border: 'none' }}>
               Save
@@ -482,6 +546,7 @@ const BallManagement = () => {
                 <th onClick={() => handleSort('quantity')} style={{ cursor: 'pointer' }}>
                   Quantity <ArrowUpDown size={14} style={{ marginLeft: '4px', opacity: sortConfig.key === 'quantity' ? 1 : 0.3 }} />
                 </th>
+                <th>Price</th>
                 <th>Reason</th>
                 <th>Description</th>
                 <th className="text-center">Recovery</th>
@@ -491,7 +556,7 @@ const BallManagement = () => {
             <tbody>
               {processedBalls.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
+                  <td colSpan={9} className="text-center" style={{ padding: '2rem', color: 'var(--text-secondary)' }}>
                     No ball records found.
                   </td>
                 </tr>
@@ -520,6 +585,7 @@ const BallManagement = () => {
                       </td>
                       <td>{ball.type === 'LOST' ? (player ? player.name : 'Unknown') : '-'}</td>
                       <td style={{ fontWeight: 600 }}>{ball.quantity}</td>
+                      <td>{ball.price !== null && ball.price !== undefined && ball.price !== '' ? `₹${ball.price}` : '—'}</td>
                       <td>{ball.type === 'LOST' ? ball.reason : '-'}</td>
                       <td style={{ maxWidth: '150px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {ball.description || '-'}
@@ -536,6 +602,19 @@ const BallManagement = () => {
                       <td className="text-center" onClick={(e) => e.stopPropagation()}>
                         {isAdmin && (
                           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
+                            {ball.type === 'LOST' && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  triggerBallEmail(ball);
+                                }}
+                                style={{ background: 'transparent', border: 'none', color: player?.email ? 'var(--primary-color, #60a5fa)' : 'var(--text-secondary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                title={player?.email ? `Email ${player.email}` : 'No email linked — add in Players'}
+                                aria-label="Send email notification"
+                              >
+                                <Mail size={17} />
+                              </button>
+                            )}
                             {ball.type === 'LOST' && !isRecovered && (
                               <button
                                 onClick={(e) => {
@@ -664,7 +743,21 @@ const BallManagement = () => {
                   className="form-control" 
                   value={editingBall.quantity}
                   onChange={(e) => setEditingBall({...editingBall, quantity: e.target.value})}
+                  min="1"
                   required
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label>Price (₹, optional)</label>
+                <input 
+                  type="number" 
+                  className="form-control" 
+                  value={editingBall.price ?? ''}
+                  onChange={(e) => setEditingBall({...editingBall, price: e.target.value})}
+                  placeholder="Optional"
+                  min="0"
+                  step="any"
                 />
               </div>
 
@@ -749,6 +842,12 @@ const BallManagement = () => {
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Quantity</p>
                 <p style={{ fontWeight: 700, fontSize: '1.25rem' }}>{viewingBall.quantity}</p>
               </div>
+              <div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Price</p>
+                <p style={{ fontWeight: 600, fontSize: '1.1rem' }}>
+                  {viewingBall.price !== null && viewingBall.price !== undefined && viewingBall.price !== '' ? `₹${viewingBall.price}` : 'Not specified'}
+                </p>
+              </div>
               {viewingBall.type === 'LOST' && (
                 <div>
                   <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '0.25rem' }}>Recovery Status</p>
@@ -776,15 +875,27 @@ const BallManagement = () => {
               <p style={{ lineHeight: 1.5 }}>{viewingBall.description || 'No description provided.'}</p>
             </div>
 
-            {viewingBall.type === 'LOST' && !viewingBall.recovered && (
-              <button
-                className="btn btn-success"
-                onClick={() => handleAcknowledgeRecovery(viewingBall)}
-                style={{ background: 'var(--success-color)', color: '#fff', border: 'none', alignSelf: 'flex-start' }}
-              >
-                Acknowledge Money Recovered
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              {viewingBall.type === 'LOST' && !viewingBall.recovered && (
+                <button
+                  className="btn btn-success"
+                  onClick={() => handleAcknowledgeRecovery(viewingBall)}
+                  style={{ background: 'var(--success-color)', color: '#fff', border: 'none' }}
+                >
+                  Acknowledge Money Recovered
+                </button>
+              )}
+              {viewingBall.type === 'LOST' && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => triggerBallEmail(viewingBall)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+                >
+                  <Mail size={16} /> Send Email Notification
+                </button>
+              )}
+            </div>
           </div>
         )}
       </Modal>

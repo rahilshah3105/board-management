@@ -97,6 +97,7 @@ const initDb = async () => {
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS player_id VARCHAR(100);
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS reason TEXT;
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS description TEXT;
+      ALTER TABLE players ADD COLUMN IF NOT EXISTS email VARCHAR(255);
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS date TIMESTAMP;
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS data JSONB;
       ALTER TABLE balls ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
@@ -187,10 +188,13 @@ app.get('/api/:collection', async (req, res) => {
           id: row.id,
           type: row.type,
           quantity: Number(row.quantity || 1),
+          price: row.data?.price ?? null,
           playerId: row.player_id,
           reason: row.reason,
           description: row.description,
-          date: row.date
+          date: row.date,
+          recovered: !!row.data?.recovered,
+          recoveredAt: row.data?.recoveredAt || null,
         };
       }
       return row;
@@ -231,9 +235,9 @@ const handleSaveOrUpdate = async (collectionParam, item, res) => {
   try {
     if (table === 'players') {
       await pool.query(
-        `INSERT INTO players (id, name, "Rs") VALUES ($1, $2, $3)
-         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, "Rs" = EXCLUDED."Rs"`,
-        [id, finalItem.name, finalItem.Rs || 200]
+        `INSERT INTO players (id, name, "Rs", email) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, "Rs" = EXCLUDED."Rs", email = EXCLUDED.email`,
+        [id, finalItem.name, finalItem.Rs || 200, finalItem.email || '']
       );
     } else if (table === 'admins') {
       await pool.query(
@@ -291,6 +295,68 @@ const handleSaveOrUpdate = async (collectionParam, item, res) => {
 };
 
 // POST Save item
+app.post('/api/notify-lost-ball', async (req, res) => {
+  const { to, playerName, quantity = 1, price, reason, description, date } = req.body || {};
+  const email = String(to || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ sent: false, error: 'Invalid or missing recipient email' });
+  }
+
+  const qty = Number(quantity) || 1;
+  const priceLine = price !== null && price !== undefined && price !== '' ? `Ball Price: ₹${price}` : 'Ball Price: Not specified';
+  const formattedDate = date ? new Date(date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Today';
+  const subject = `CCA Chintamani — Lost Ball Notice (${qty} ball${qty > 1 ? 's' : ''})`;
+  const text = [
+    `Hi ${playerName || 'Player'},`,
+    '',
+    'A lost/damaged ball record has been logged under your name in CCA Chintamani:',
+    `- Quantity: ${qty}`,
+    `- ${priceLine}`,
+    `- Reason: ${reason || 'Not specified'}`,
+    `- Date: ${formattedDate}`,
+    description ? `- Notes: ${description}` : '',
+    '',
+    'Please coordinate with the club admin for ball recovery/replacement.',
+    '— CCA Chintamani Management',
+  ].filter(Boolean).join('\n');
+
+  try {
+    if (process.env.RESEND_API_KEY) {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM || 'CCA Chintamani <onboarding@resend.dev>',
+          to: [email],
+          subject,
+          text,
+        }),
+      });
+      if (resp.ok) {
+        return res.json({ sent: true, provider: 'resend' });
+      }
+    }
+
+    if (process.env.WEBHOOK_EMAIL_URL) {
+      const resp = await fetch(process.env.WEBHOOK_EMAIL_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: email, subject, text, playerName, quantity: qty, price, reason, description, date }),
+      });
+      if (resp.ok) {
+        return res.json({ sent: true, provider: 'webhook' });
+      }
+    }
+
+    return res.json({ sent: false, reason: 'no_email_provider', subject, text });
+  } catch (err) {
+    return res.status(500).json({ sent: false, error: err.message });
+  }
+});
+
 app.post('/api/:collection', async (req, res) => {
   await handleSaveOrUpdate(req.params.collection, req.body, res);
 });
