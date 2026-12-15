@@ -386,23 +386,34 @@ const BallManagement = () => {
       )}
 
       {isAdmin && showAddForm && (
-        <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out', position: 'relative', zIndex: 20 }}>
-          <h2 className="mb-4">New Ball Record</h2>
-          <form onSubmit={handleAddSubmit} className="flex" style={{ gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
-              <label>Record Type</label>
+        <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out', position: 'relative', zIndex: 20, marginBottom: '1.5rem', padding: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.15rem', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0 }}>New Ball Record</h2>
+            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Quantity defaults to 1 · Price is optional</span>
+          </div>
+          <form
+            onSubmit={handleAddSubmit}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+              gap: '1rem',
+              alignItems: 'end',
+            }}
+          >
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Record Type</label>
               <CustomSelect 
                 value={formData.type}
                 onChange={(val) => setFormData({...formData, type: val})}
                 options={[
                   { label: 'New Stock Added', value: 'ADDED' },
-                  { label: 'Ball Lost/Damaged', value: 'LOST' }
+                  { label: 'Ball Lost / Damaged', value: 'LOST' }
                 ]}
               />
             </div>
 
-            <div className="form-group" style={{ flex: '1', minWidth: '100px', marginBottom: 0 }}>
-              <label>Quantity</label>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Quantity</label>
               <input 
                 type="number" 
                 className="form-control" 
@@ -414,8 +425,8 @@ const BallManagement = () => {
               />
             </div>
 
-            <div className="form-group" style={{ flex: '1', minWidth: '120px', marginBottom: 0 }}>
-              <label>Price (₹, optional)</label>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Price (₹, optional)</label>
               <input 
                 type="number" 
                 className="form-control" 
@@ -429,8 +440,8 @@ const BallManagement = () => {
 
             {formData.type === 'LOST' && (
               <>
-                <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
-                  <label>Who lost it?</label>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Who lost it?</label>
                   <CustomSelect 
                     value={formData.playerId}
                     onChange={(val) => setFormData({...formData, playerId: val})}
@@ -439,8 +450,8 @@ const BallManagement = () => {
                   />
                 </div>
                 
-                <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>
-                  <label>Reason</label>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Reason</label>
                   <CustomSelect 
                     value={formData.reason}
                     onChange={(val) => setFormData({...formData, reason: val})}
@@ -450,46 +461,54 @@ const BallManagement = () => {
               </>
             )}
 
-            <div className="form-group" style={{ flex: '2', minWidth: '200px', marginBottom: 0 }}>
-              <label>Notes / Description</label>
-              <input 
-                type="text" 
-                className="form-control" 
-                value={formData.description}
-                onChange={(e) => setFormData({...formData, description: e.target.value})}
-                placeholder="e.g. Bought 1 box"
-              />
-            </div>
-
-            <div className="form-group" style={{ flex: '1', minWidth: '160px', marginBottom: 0 }}>
-              <label>Date</label>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Date</label>
               <DatePicker
                 value={formData.date}
                 onChange={(iso) => setFormData({ ...formData, date: iso })}
               />
             </div>
 
-            {formData.type === 'LOST' && (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer', paddingBottom: '0.45rem' }}>
-                <input
-                  type="checkbox"
-                  checked={notifyByEmail}
-                  onChange={(e) => setNotifyByEmail(e.target.checked)}
-                />
-                <span>
-                  Email player
-                  {(() => {
-                    const sel = players.find((p) => p.id === formData.playerId);
-                    if (!sel) return '';
-                    return sel.email ? ` (${sel.email})` : ' (no email linked)';
-                  })()}
-                </span>
-              </label>
-            )}
+            <div className="form-group" style={{ marginBottom: 0, gridColumn: '1 / -1' }}>
+              <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Notes / Description</label>
+              <input 
+                type="text" 
+                className="form-control" 
+                value={formData.description}
+                onChange={(e) => setFormData({...formData, description: e.target.value})}
+                placeholder="e.g. Bought 1 box or lost near main road"
+              />
+            </div>
 
-            <button type="submit" className="btn btn-success" style={{ background: 'var(--success-color)', color: '#fff', border: 'none' }}>
-              Save
-            </button>
+            <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', paddingTop: '0.5rem', borderTop: '1px solid var(--border-color)' }}>
+              <div>
+                {formData.type === 'LOST' && (
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.86rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={notifyByEmail}
+                      onChange={(e) => setNotifyByEmail(e.target.checked)}
+                    />
+                    <span>
+                      Send email alert to player
+                      {(() => {
+                        const sel = players.find((p) => p.id === formData.playerId);
+                        if (!sel) return '';
+                        return sel.email ? ` (${sel.email})` : ' (no email linked — add in Players)';
+                      })()}
+                    </span>
+                  </label>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                <button type="button" className="btn" onClick={() => setShowAddForm(false)} style={{ border: '1px solid var(--border-color)' }}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-success" style={{ background: 'var(--success-color)', color: '#fff', border: 'none', padding: '0.55rem 1.35rem' }}>
+                  Save Record
+                </button>
+              </div>
+            </div>
           </form>
         </div>
       )}
