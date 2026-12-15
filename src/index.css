@@ -162,30 +162,42 @@ a:hover {
   box-shadow: var(--shadow-md);
 }
 
+.page-container > .flex:first-child {
+  position: relative;
+  z-index: 40;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  padding: 0.6rem 1.2rem;
   border-radius: var(--radius-md);
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  border: none;
-  transition: all var(--transition-fast);
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
   font-size: 0.95rem;
+}
+
+[data-theme="light"] .btn {
+  background: #ffffff;
+  color: var(--text-primary);
 }
 
 .btn-primary {
   background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   color: white;
+  border: none;
   box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
 }
 
 .btn-primary:hover {
-  transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
 }
 
@@ -237,18 +249,19 @@ a:hover {
 
 .form-control {
   width: 100%;
-  padding: 0.75rem 1rem;
-  background: rgba(0, 0, 0, 0.2);
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  background: #0d121d;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 0.95rem;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 [data-theme="light"] .form-control {
-  background: rgba(0, 0, 0, 0.03);
+  background: #ffffff;
   color: var(--text-primary);
 }
 
@@ -397,22 +410,20 @@ select:-webkit-autofill {
   right: 0;
   top: 100%;
   margin-top: 0.5rem;
-  background: var(--surface-color);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-color);
+  background: #131824;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-md);
   padding: 0.5rem;
-  box-shadow: var(--shadow-lg);
-  min-width: 220px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  min-width: 230px;
   color: var(--text-primary);
   z-index: 9999;
-  animation: fadeInDown 0.2s ease-out;
 }
 
 [data-theme="light"] .import-dropdown {
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: var(--shadow-lg);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
 }
 
 .import-dropdown .import-option {
@@ -430,13 +441,12 @@ select:-webkit-autofill {
   font-weight: 500;
   font-size: 0.9rem;
   font-family: inherit;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .import-dropdown .import-option:hover {
   background: var(--surface-hover);
   color: var(--primary-color);
-  transform: translateX(3px);
 }
 
 @keyframes fadeInDown {

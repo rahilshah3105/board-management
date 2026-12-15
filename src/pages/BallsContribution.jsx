@@ -311,7 +311,7 @@ const BallsContribution = () => {
             )}
 
             {isAdmin && showForm && (
-                <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out', position: 'relative', zIndex: 10 }}>
+                <div className="glass-card mb-6" style={{ position: 'relative', zIndex: 30 }}>
                     <h2 className="mb-4">New Balls Contribution</h2>
                     <form onSubmit={handleAddSubmit} className="flex" style={{ gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
                         <div className="form-group" style={{ flex: '1', minWidth: '150px', marginBottom: 0 }}>

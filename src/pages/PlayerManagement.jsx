@@ -341,7 +341,7 @@ const PlayerManagement = () => {
       </Modal>
 
       {isAdmin && showForm && (
-        <div className="glass-card mb-6" style={{ animation: 'fadeInDown 0.2s ease-out' }}>
+        <div className="glass-card mb-6" style={{ position: 'relative', zIndex: 30 }}>
           <h2 className="mb-4">New Player</h2>
           <form onSubmit={handleSubmit} className="flex" style={{ gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <div className="form-group" style={{ flex: '1', minWidth: '200px', marginBottom: 0 }}>
