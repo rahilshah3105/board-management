@@ -3,9 +3,9 @@
 :root {
   /* Color Palette - Premium Dark */
   --bg-color: #0b0f19;
-  --surface-color: rgba(22, 27, 40, 0.7);
-  --surface-hover: rgba(30, 36, 52, 0.8);
-  --border-color: rgba(255, 255, 255, 0.08);
+  --surface-color: #131824;
+  --surface-hover: #1a2130;
+  --border-color: rgba(255, 255, 255, 0.1);
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
 
@@ -35,9 +35,9 @@
 
 [data-theme="light"] {
   --bg-color: #f1f5f9;
-  --surface-color: rgba(255, 255, 255, 0.85);
-  --surface-hover: rgba(248, 250, 252, 0.9);
-  --border-color: rgba(0, 0, 0, 0.08);
+  --surface-color: #ffffff;
+  --surface-hover: #f8fafc;
+  --border-color: rgba(15, 23, 42, 0.1);
   --text-primary: #0f172a;
   --text-secondary: #475569;
 
@@ -153,21 +153,13 @@ a:hover {
   }
 }
 
-/* Glassmorphism Cards */
+/* Solid Surface Cards */
 .glass-card {
   background: var(--surface-color);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   box-shadow: var(--shadow-md);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.glass-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
 }
 
 /* Buttons */
