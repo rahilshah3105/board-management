@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Trash2,
@@ -67,12 +67,22 @@ export default function BoardsHub() {
   );
   const isDefaultBoard = activeBoard.id === DEFAULT_BOARD_ID;
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get('tab');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [workspaceTab, setWorkspaceTab] = useState('ledger'); // 'ledger' | 'items' | 'members' | 'settings'
+  const [workspaceTab, setWorkspaceTab] = useState(
+    ['ledger', 'items', 'members', 'settings'].includes(urlTab) ? urlTab : 'ledger',
+  );
   const [statusBanner, setStatusBanner] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Create Board state
+  useEffect(() => {
+    if (urlTab && ['ledger', 'items', 'members', 'settings'].includes(urlTab) && urlTab !== workspaceTab) {
+      setWorkspaceTab(urlTab);
+    }
+  }, [urlTab]);
+
+  // Create Board state (tag arrays instead of raw comma strings)
   const [newBoard, setNewBoard] = useState(() => {
     const tpl = getTemplateById('trust');
     return {
@@ -81,10 +91,12 @@ export default function BoardsHub() {
       icon: tpl.icon,
       description: tpl.tagline,
       memberLabel: tpl.memberLabel,
-      categoriesText: tpl.categories.join(', '),
-      itemTypesText: tpl.itemTypes.join(', '),
+      categories: [...tpl.categories],
+      itemTypes: [...tpl.itemTypes],
     };
   });
+  const [modalCatDraft, setModalCatDraft] = useState('');
+  const [modalItemDraft, setModalItemDraft] = useState('');
 
   // Dynamic Transaction Form
   const [txForm, setTxForm] = useState({
@@ -129,8 +141,8 @@ export default function BoardsHub() {
       icon: tpl.icon,
       description: tpl.tagline,
       memberLabel: tpl.memberLabel,
-      categoriesText: tpl.categories.join(', '),
-      itemTypesText: tpl.itemTypes.join(', '),
+      categories: [...tpl.categories],
+      itemTypes: [...tpl.itemTypes],
     }));
   };
 
@@ -143,15 +155,16 @@ export default function BoardsHub() {
       icon: newBoard.icon,
       description: newBoard.description,
       memberLabel: newBoard.memberLabel,
-      categories: newBoard.categoriesText.split(',').map((s) => s.trim()).filter(Boolean),
-      itemTypes: newBoard.itemTypesText.split(',').map((s) => s.trim()).filter(Boolean),
+      categories: newBoard.categories,
+      itemTypes: newBoard.itemTypes,
     });
     setShowCreateModal(false);
     setNewBoard((prev) => ({ ...prev, name: '' }));
     setTxForm((prev) => ({ ...prev, category: created.categories[0] || 'Other' }));
     setItemForm((prev) => ({ ...prev, itemType: created.itemTypes[0] || 'Standard Item' }));
-    setWorkspaceTab('ledger');
-    showToast(`Created "${created.name}" board and switched to its workspace.`);
+    setWorkspaceTab('members');
+    setSearchParams({ tab: 'members' }, { replace: true });
+    showToast(`Created "${created.name}". Step 1: Add your ${created.membersLabel}, then log ${created.fundsLabel} or ${created.inventoryLabel}.`);
   };
 
   const activeMembers = useMemo(
@@ -469,6 +482,38 @@ export default function BoardsHub() {
       ) : (
         <div className="glass-card">
           {/* Dynamic Workspace Tabs */}
+          {activeMembers.length === 0 && workspaceTab !== 'members' && (
+            <div
+              style={{
+                padding: '0.85rem 1rem',
+                marginBottom: '1rem',
+                borderRadius: '10px',
+                border: '1px solid rgba(99, 102, 241, 0.35)',
+                background: 'rgba(99, 102, 241, 0.08)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+              }}
+            >
+              <span style={{ fontSize: '0.88rem' }}>
+                <strong>Getting started with {activeBoard.name}:</strong> Add your {activeBoard.membersLabel.toLowerCase()} first so you can link entries & email alerts to them.
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ padding: '0.45rem 0.9rem', fontSize: '0.84rem' }}
+                onClick={() => {
+                  setWorkspaceTab('members');
+                  setSearchParams({ tab: 'members' }, { replace: true });
+                }}
+              >
+                <Plus size={15} /> Add {activeBoard.memberLabel}
+              </button>
+            </div>
+          )}
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {[
@@ -480,7 +525,10 @@ export default function BoardsHub() {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setWorkspaceTab(t.id)}
+                  onClick={() => {
+                    setWorkspaceTab(t.id);
+                    setSearchParams({ tab: t.id }, { replace: true });
+                  }}
                   className={workspaceTab === t.id ? 'btn btn-primary' : 'btn'}
                   style={{
                     border: workspaceTab === t.id ? 'none' : '1px solid var(--border-color)',
@@ -944,18 +992,28 @@ export default function BoardsHub() {
       {/* Create Board Modal */}
       <Modal isOpen={showCreateModal} onClose={() => setShowCreateModal(false)} title="Create Organization Board">
         <form onSubmit={handleCreateBoard} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>Organization Type / Template</label>
-            <CustomSelect
-              value={newBoard.templateId}
-              onChange={handleTemplateSelect}
-              options={BOARD_TEMPLATES.map((t) => ({ label: `${t.icon} ${t.name}`, value: t.id }))}
-            />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.84rem', fontWeight: 600 }}>Organization Type</label>
+              <CustomSelect
+                value={newBoard.templateId}
+                onChange={handleTemplateSelect}
+                options={BOARD_TEMPLATES.map((t) => ({ label: `${t.icon} ${t.name}`, value: t.id }))}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.84rem', fontWeight: 600 }}>Icon</label>
+              <CustomSelect
+                value={newBoard.icon}
+                onChange={(val) => setNewBoard({ ...newBoard, icon: val })}
+                options={BOARD_ICONS.map((ic) => ({ label: `${ic} Icon`, value: ic }))}
+              />
+            </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <div className="form-group" style={{ flex: '2', minWidth: '200px', marginBottom: 0 }}>
-              <label>Board Name</label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.84rem', fontWeight: 600 }}>Board Name</label>
               <input
                 type="text"
                 className="form-control"
@@ -965,48 +1023,132 @@ export default function BoardsHub() {
                 required
               />
             </div>
-            <div className="form-group" style={{ flex: '1', minWidth: '120px', marginBottom: 0 }}>
-              <label>Icon</label>
-              <CustomSelect
-                value={newBoard.icon}
-                onChange={(val) => setNewBoard({ ...newBoard, icon: val })}
-                options={BOARD_ICONS.map((ic) => ({ label: ic, value: ic }))}
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.84rem', fontWeight: 600 }}>Member Title</label>
+              <input
+                type="text"
+                className="form-control"
+                value={newBoard.memberLabel}
+                onChange={(e) => setNewBoard({ ...newBoard, memberLabel: e.target.value })}
+                placeholder="Trustee, Resident, Participant..."
               />
             </div>
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>Member Title (e.g. Trustee, Player, Resident, Participant)</label>
-            <input
-              type="text"
-              className="form-control"
-              value={newBoard.memberLabel}
-              onChange={(e) => setNewBoard({ ...newBoard, memberLabel: e.target.value })}
-            />
+            <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Transaction Categories</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+              {newBoard.categories.map((cat) => (
+                <span
+                  key={cat}
+                  className="badge badge-success"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.55rem', fontSize: '0.78rem' }}
+                >
+                  {cat}
+                  <button
+                    type="button"
+                    onClick={() => setNewBoard({ ...newBoard, categories: newBoard.categories.filter((c) => c !== cat) })}
+                    style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 1 }}
+                    aria-label={`Remove ${cat}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <input
+                type="text"
+                className="form-control"
+                value={modalCatDraft}
+                onChange={(e) => setModalCatDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const v = modalCatDraft.trim();
+                    if (v && !newBoard.categories.includes(v)) {
+                      setNewBoard({ ...newBoard, categories: [...newBoard.categories, v] });
+                    }
+                    setModalCatDraft('');
+                  }
+                }}
+                placeholder="Add category (e.g. Festival Fund)..."
+              />
+              <button
+                type="button"
+                className="btn"
+                style={{ border: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}
+                onClick={() => {
+                  const v = modalCatDraft.trim();
+                  if (v && !newBoard.categories.includes(v)) {
+                    setNewBoard({ ...newBoard, categories: [...newBoard.categories, v] });
+                  }
+                  setModalCatDraft('');
+                }}
+              >
+                + Add
+              </button>
+            </div>
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>Transaction Categories (comma-separated)</label>
-            <input
-              type="text"
-              className="form-control"
-              value={newBoard.categoriesText}
-              onChange={(e) => setNewBoard({ ...newBoard, categoriesText: e.target.value })}
-            />
+            <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '0.84rem', fontWeight: 600 }}>Tracked Items / Assets</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+              {newBoard.itemTypes.map((it) => (
+                <span
+                  key={it}
+                  className="badge badge-success"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.25rem 0.55rem', fontSize: '0.78rem' }}
+                >
+                  {it}
+                  <button
+                    type="button"
+                    onClick={() => setNewBoard({ ...newBoard, itemTypes: newBoard.itemTypes.filter((i) => i !== it) })}
+                    style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 1 }}
+                    aria-label={`Remove ${it}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <input
+                type="text"
+                className="form-control"
+                value={modalItemDraft}
+                onChange={(e) => setModalItemDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const v = modalItemDraft.trim();
+                    if (v && !newBoard.itemTypes.includes(v)) {
+                      setNewBoard({ ...newBoard, itemTypes: [...newBoard.itemTypes, v] });
+                    }
+                    setModalItemDraft('');
+                  }
+                }}
+                placeholder="Add tracked item (e.g. Chairs, Kits)..."
+              />
+              <button
+                type="button"
+                className="btn"
+                style={{ border: '1px solid var(--border-color)', whiteSpace: 'nowrap' }}
+                onClick={() => {
+                  const v = modalItemDraft.trim();
+                  if (v && !newBoard.itemTypes.includes(v)) {
+                    setNewBoard({ ...newBoard, itemTypes: [...newBoard.itemTypes, v] });
+                  }
+                  setModalItemDraft('');
+                }}
+              >
+                + Add
+              </button>
+            </div>
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>Tracked Items / Assets (comma-separated)</label>
-            <input
-              type="text"
-              className="form-control"
-              value={newBoard.itemTypesText}
-              onChange={(e) => setNewBoard({ ...newBoard, itemTypesText: e.target.value })}
-            />
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label>Description</label>
+            <label style={{ display: 'block', marginBottom: '0.35rem', fontSize: '0.84rem', fontWeight: 600 }}>Description</label>
             <input
               type="text"
               className="form-control"
@@ -1015,9 +1157,14 @@ export default function BoardsHub() {
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ marginTop: '0.5rem' }}>
-            Create & Open Board
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.35rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn" onClick={() => setShowCreateModal(false)} style={{ border: '1px solid var(--border-color)' }}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Create & Open Board
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

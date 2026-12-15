@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image, Globe, Layers } from 'lucide-react';
+import { LayoutDashboard, IndianRupee, CircleDashed, Users, LogOut, LogIn, Sun, Moon, Trophy, BookOpen, Image, Layers, Settings } from 'lucide-react';
 import { useStore, showConfirm } from '../store/useStore';
 import { DEFAULT_BOARD, DEFAULT_BOARD_ID } from '../data/boardTemplates';
 import ExportData from './ExportData';
@@ -17,17 +17,26 @@ const Sidebar = () => {
     logout();
   };
 
-  const navItems = [
-    { path: '/', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { path: '/boards', label: `Boards (${boards.length})`, icon: <Layers size={20} /> },
-    { path: '/funds', label: activeBoard.fundsLabel || 'Fund Management', icon: <IndianRupee size={20} /> },
-    { path: '/balls', label: activeBoard.inventoryLabel || 'Ball Inventory', icon: <CircleDashed size={20} /> },
-    { path: '/players', label: activeBoard.membersLabel || 'Players', icon: <Users size={20} /> },
-    { path: '/rules', label: activeBoard.rulesLabel || 'Rules', icon: <BookOpen size={20} /> },
-    { path: '/matches', label: activeBoard.eventsLabel || 'Matches', icon: <Trophy size={20} /> },
-    { path: '/gallery', label: 'Gallery', icon: <Image size={20} /> },
-    { path: '/apps', label: 'All apps', icon: <Globe size={20} /> },
-  ];
+  const isDefaultBoard = activeBoard.id === DEFAULT_BOARD_ID;
+
+  const navItems = isDefaultBoard
+    ? [
+        { path: '/', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+        { path: '/boards', label: `Boards (${boards.length})`, icon: <Layers size={20} /> },
+        { path: '/funds', label: activeBoard.fundsLabel || 'Fund Management', icon: <IndianRupee size={20} /> },
+        { path: '/balls', label: activeBoard.inventoryLabel || 'Ball Inventory', icon: <CircleDashed size={20} /> },
+        { path: '/players', label: activeBoard.membersLabel || 'Players', icon: <Users size={20} /> },
+        { path: '/rules', label: activeBoard.rulesLabel || 'Rules', icon: <BookOpen size={20} /> },
+        { path: '/matches', label: activeBoard.eventsLabel || 'Matches', icon: <Trophy size={20} /> },
+        { path: '/gallery', label: 'Gallery', icon: <Image size={20} /> },
+      ]
+    : [
+        { path: '/boards?tab=ledger', label: activeBoard.fundsLabel || 'Ledger', icon: <IndianRupee size={20} /> },
+        { path: '/boards?tab=items', label: activeBoard.inventoryLabel || 'Items & Assets', icon: <CircleDashed size={20} /> },
+        { path: '/boards?tab=members', label: activeBoard.membersLabel || 'Members', icon: <Users size={20} /> },
+        { path: '/boards?tab=settings', label: 'Categories & Setup', icon: <Settings size={20} /> },
+        { path: '/boards', label: `All Boards (${boards.length})`, icon: <Layers size={20} /> },
+      ];
 
   const isFundManagementActive =
     location.pathname === '/funds' ||
@@ -90,7 +99,7 @@ const Sidebar = () => {
         <nav className="sidebar-legal-links" aria-label="Legal">
           <a href="/privacy.html">Privacy</a>
           <a href="/terms.html">Terms</a>
-          <a href="/contact.html">Contact</a>
+          <a href="https://rahilshah.netlify.app/" target="_blank" rel="noopener noreferrer">Contact</a>
         </nav>
       </div>
     </aside>
