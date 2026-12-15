@@ -59,22 +59,31 @@ const Sidebar = () => {
       </div>
       
       <nav className="sidebar-nav">
-        {navItems.map((item) => (
-          <NavLink 
-            key={item.path} 
-            to={item.path} 
-            className={({ isActive }) => {
-              if (item.path === '/funds') {
-                return isFundManagementActive ? 'nav-item active' : 'nav-item';
-              }
-
-              return isActive ? 'nav-item active' : 'nav-item';
-            }}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
+        {navItems.map((item) => {
+          const currentTab = new URLSearchParams(location.search).get('tab');
+          return (
+            <NavLink 
+              key={item.path} 
+              to={item.path} 
+              className={({ isActive }) => {
+                if (item.path === '/funds') {
+                  return isFundManagementActive ? 'nav-item active' : 'nav-item';
+                }
+                if (item.path.startsWith('/boards?tab=')) {
+                  const targetTab = item.path.split('tab=')[1];
+                  return location.pathname === '/boards' && currentTab === targetTab ? 'nav-item active' : 'nav-item';
+                }
+                if (item.path === '/boards') {
+                  return location.pathname === '/boards' && !currentTab ? 'nav-item active' : 'nav-item';
+                }
+                return isActive ? 'nav-item active' : 'nav-item';
+              }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
       </nav>
 
       <div className="sidebar-footer">

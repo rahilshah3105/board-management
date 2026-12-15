@@ -453,6 +453,24 @@ export const useStore = create(
     }),
     {
       name: 'cca-storage',
+      merge: (persistedState, currentState) => {
+        const persisted = persistedState || {};
+        return {
+          ...currentState,
+          ...persisted,
+          players: Array.isArray(persisted.players) && persisted.players.length > 0 ? persisted.players : currentState.players,
+          rules: Array.isArray(persisted.rules) ? persisted.rules : currentState.rules,
+          funds: Array.isArray(persisted.funds) ? persisted.funds : currentState.funds,
+          fundTransactions: Array.isArray(persisted.fundTransactions) ? persisted.fundTransactions : currentState.fundTransactions,
+          balls: Array.isArray(persisted.balls) ? persisted.balls : currentState.balls,
+          matches: Array.isArray(persisted.matches) ? persisted.matches : currentState.matches,
+          boards: Array.isArray(persisted.boards) && persisted.boards.length > 0 ? persisted.boards : currentState.boards,
+          activeBoardId: persisted.activeBoardId || currentState.activeBoardId,
+          boardMembers: Array.isArray(persisted.boardMembers) ? persisted.boardMembers : currentState.boardMembers,
+          boardTransactions: Array.isArray(persisted.boardTransactions) ? persisted.boardTransactions : currentState.boardTransactions,
+          boardItems: Array.isArray(persisted.boardItems) ? persisted.boardItems : currentState.boardItems,
+        };
+      },
       partialize: (state) => ({
         players: state.players,
         rules: state.rules,
