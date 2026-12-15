@@ -387,10 +387,7 @@ const BallManagement = () => {
 
       {isAdmin && showAddForm && (
         <div className="glass-card mb-6" style={{ position: 'relative', zIndex: 30, marginBottom: '1.5rem', padding: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.15rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0 }}>New Ball Record</h2>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Quantity defaults to 1 · Price is optional</span>
-          </div>
+          <h2 className="mb-4" style={{ margin: '0 0 1.15rem 0' }}>New Ball Record</h2>
           <form
             onSubmit={handleAddSubmit}
             style={{

@@ -1,17 +1,9 @@
-/* Layout bridge for the portalled Mint control. Theme tokens live in index.css. */
+/* Inline layout styles for CustomSelect */
 
-.custom-select-anchor {
+.custom-select-wrap {
   position: relative;
   width: 100%;
   min-height: 44px;
-}
-
-.custom-select-portal {
-  pointer-events: none;
-}
-
-.custom-select-portal > .mint-select-control {
-  pointer-events: auto;
 }
 
 .chintamani-select {
@@ -20,10 +12,11 @@
 
 .chintamani-select .mint-select-control__trigger {
   min-height: 44px;
-  padding: 0.5rem 1rem;
-  font-size: 1rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.95rem;
 }
 
 .chintamani-select .mint-select-control__panel {
   max-height: 250px;
+  z-index: 200;
 }
