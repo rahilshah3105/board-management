@@ -78,7 +78,7 @@ export const useStore = create(
       initFirebaseSync: () => {
         if (get().isFirebaseSynced) return;
 
-        const safe = (fn) => { try { fn(); } catch(e) { console.warn('PostgreSQL sync error:', e.message); } };
+        const safe = (fn) => { try { fn(); } catch { /* ignore sync setup error */ } };
 
         safe(() => {
           const state = get();
@@ -98,20 +98,34 @@ export const useStore = create(
               admins: [...current.admins.filter(a => a.name !== OWNER_NAME), ownerAdmin],
             }));
             saveItemToDB('admins', ownerAdmin);
-          }).catch((error) => {
-            console.warn('Unable to bootstrap owner admin:', error.message);
+          }).catch(() => {
+            /* ignore bootstrap hash error */
           });
         });
 
-        safe(() => subscribeToCollection('players', (data) => {
-          if (data.length > 0) set({ players: data });
-        }));
-        safe(() => subscribeToCollection('admins', (data) => { set({ admins: data }); }));
-        safe(() => subscribeToCollection('rules', (data) => { set({ rules: data }); }));
-        safe(() => subscribeToCollection('funds', (data) => { set({ funds: data }); }));
-        safe(() => subscribeToCollection('fundTransactions', (data) => { set({ fundTransactions: data }); }));
-        safe(() => subscribeToCollection('balls', (data) => { set({ balls: data }); }));
-        safe(() => subscribeToCollection('matches', (data) => { set({ matches: data }); }));
+        // Only hydrate from DB when server returns non-empty data (or local store is empty)
+        // so offline/unreachable DB NEVER wipes user's locally persisted data.
+        const hydrate = (key) => {
+          safe(() => subscribeToCollection(key, (data) => {
+            if (!Array.isArray(data)) return;
+            const current = get()[key];
+            if (data.length > 0 || !Array.isArray(current) || current.length === 0) {
+              set({ [key]: data });
+            }
+          }));
+        };
+
+        hydrate('players');
+        hydrate('admins');
+        hydrate('rules');
+        hydrate('funds');
+        hydrate('fundTransactions');
+        hydrate('balls');
+        hydrate('matches');
+        hydrate('boards');
+        hydrate('boardMembers');
+        hydrate('boardTransactions');
+        hydrate('boardItems');
 
         set({ isFirebaseSynced: true });
       },
@@ -320,6 +334,7 @@ export const useStore = create(
           boards: [...(state.boards?.length ? state.boards : [DEFAULT_BOARD]), board],
           activeBoardId: board.id,
         }));
+        saveItemToDB('boards', board);
         return board;
       },
 
@@ -336,6 +351,8 @@ export const useStore = create(
             b.id === boardId ? { ...b, ...updates } : b
           ),
         }));
+        const updated = (get().boards || []).find((b) => b.id === boardId);
+        if (updated) saveItemToDB('boards', updated);
       },
 
       deleteBoard: (boardId) => {
@@ -351,6 +368,7 @@ export const useStore = create(
             boardItems: (state.boardItems || []).filter((i) => i.boardId !== boardId),
           };
         });
+        deleteItemFromDB('boards', boardId);
         return true;
       },
 
@@ -364,6 +382,7 @@ export const useStore = create(
           createdAt: new Date().toISOString(),
         };
         set((state) => ({ boardMembers: [...(state.boardMembers || []), newMember] }));
+        saveItemToDB('boardMembers', newMember);
         return newMember;
       },
 
@@ -371,12 +390,15 @@ export const useStore = create(
         set((state) => ({
           boardMembers: (state.boardMembers || []).map((m) => (m.id === id ? { ...m, ...updates } : m)),
         }));
+        const updated = (get().boardMembers || []).find((m) => m.id === id);
+        if (updated) saveItemToDB('boardMembers', updated);
       },
 
       removeBoardMember: (id) => {
         set((state) => ({
           boardMembers: (state.boardMembers || []).filter((m) => m.id !== id),
         }));
+        deleteItemFromDB('boardMembers', id);
       },
 
       addBoardTransaction: (tx) => {
@@ -388,6 +410,7 @@ export const useStore = create(
           date: tx.date ? new Date(tx.date).toISOString() : new Date().toISOString(),
         };
         set((state) => ({ boardTransactions: [newTx, ...(state.boardTransactions || [])] }));
+        saveItemToDB('boardTransactions', newTx);
         return newTx;
       },
 
@@ -395,6 +418,7 @@ export const useStore = create(
         set((state) => ({
           boardTransactions: (state.boardTransactions || []).filter((t) => t.id !== id),
         }));
+        deleteItemFromDB('boardTransactions', id);
       },
 
       addBoardItem: (item) => {
@@ -407,6 +431,7 @@ export const useStore = create(
           date: item.date ? new Date(item.date).toISOString() : new Date().toISOString(),
         };
         set((state) => ({ boardItems: [newItem, ...(state.boardItems || [])] }));
+        saveItemToDB('boardItems', newItem);
         return newItem;
       },
 
@@ -414,12 +439,15 @@ export const useStore = create(
         set((state) => ({
           boardItems: (state.boardItems || []).map((i) => (i.id === id ? { ...i, ...updates } : i)),
         }));
+        const updated = (get().boardItems || []).find((i) => i.id === id);
+        if (updated) saveItemToDB('boardItems', updated);
       },
 
       removeBoardItem: (id) => {
         set((state) => ({
           boardItems: (state.boardItems || []).filter((i) => i.id !== id),
         }));
+        deleteItemFromDB('boardItems', id);
       },
       
     }),
@@ -427,6 +455,7 @@ export const useStore = create(
       name: 'cca-storage',
       partialize: (state) => ({
         players: state.players,
+        rules: state.rules,
         funds: state.funds,
         fundTransactions: state.fundTransactions,
         balls: state.balls,
