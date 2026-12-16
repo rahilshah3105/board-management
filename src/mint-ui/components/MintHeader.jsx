@@ -65,7 +65,7 @@ export default function MintHeader({
 
   const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
   const envHub = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_HUB_URL) || '';
-  const resolvedHubHref = hubHref || envHub || (isLocalHost ? 'http://127.0.0.1:5188/' : 'https://tooltrove.site/');
+  const resolvedHubHref = hubHref || envHub || (isLocalHost ? 'http://127.0.0.1:5188/' : 'https://mintkit.onrender.com/');
 
   useEffect(() => {
     if (!menuOpen) return undefined;
