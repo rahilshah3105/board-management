@@ -63,6 +63,12 @@ export const MINT_TOOLS = [
     description: 'React and frontend case studies, live demos and freelance project inquiries.',
     tag: 'Hire',
   },
+  {
+    name: 'SalaryCompass',
+    url: 'https://salary-compass.netlify.app/',
+    description: 'Full-stack salary allocation, EMI lab, wealth projection and AI financial copilot.',
+    tag: 'Finance',
+  },
 ];
 
 export default MINT_CONFIG;

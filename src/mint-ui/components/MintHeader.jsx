@@ -125,6 +125,8 @@ export default function MintHeader({
             <a
               className="mint-hub-pill"
               href={resolvedHubHref}
+              target="_blank"
+              rel="noopener noreferrer"
               title={`Visit ${hubLabel} main website`}
               aria-label={`Visit ${hubLabel} main website`}
             >
